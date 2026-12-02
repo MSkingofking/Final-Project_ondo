@@ -1,4 +1,5 @@
 import { searchProducts } from "./shopping.js";
+import { accountApi, accountFor } from "./accounts.js";
 
 const dayFormat=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"});
 const productId=/^(?:[otbsh]\d+|(?:night|motion|detail|carry)-\d{2}|select-[1-4]-\d{2})$/;
@@ -76,7 +77,7 @@ async function rankings(request,db,owner,changing){
 
 function vertexConfig(env){
   const project=env.GOOGLE_CLOUD_PROJECT;
-  const location=env.GOOGLE_CLOUD_LOCATION || "us-central1";
+  const location=env.GOOGLE_CLOUD_IMAGE_LOCATION || "global";
   return project && /^[a-z0-9-]+$/.test(project) && /^[a-z0-9-]+$/.test(location) && env.GOOGLE_CLOUD_SERVICE_ACCOUNT_JSON
     ? {project,location,credential:env.GOOGLE_CLOUD_SERVICE_ACCOUNT_JSON}
     : null;
@@ -104,22 +105,48 @@ async function tryOn(request,env,owner){
   if(!owner)return error("로그인한 뒤 AI 착장을 생성해 주세요.",401);
   let data;
   try{data=await readJson(request,10*1024*1024);}catch{return error("사진 요청 형식을 확인해 주세요.",400);}
+  const wardrobeParts={
+    outer:"outerwear, worn outside the other layers",
+    top:"upper-body garment, underneath outerwear if provided",
+    bottom:"lower-body garment",
+    shoes:"footwear on both feet",
+    hat:"hat or cap on the head",
+    bag:"bag carried or worn as designed",
+    watch:"watch on one wrist",
+    jewelry:"jewelry worn at its intended body position",
+    glasses:"eyewear on the face",
+  };
   const person=typeof data?.person==="string" && data.person.match(dataImage)?.[1];
-  const product=typeof data?.product==="string" && data.product.match(dataImage)?.[1];
-  if(!person || !product)return error("모델 사진과 상품 사진을 확인해 주세요.",400);
+  const products=data?.products;
+  if(!person || !Array.isArray(products) || products.length<1 || products.length>9 ||
+     products.some(item=>!item || !Object.hasOwn(wardrobeParts,item.category) ||
+       typeof item.image!=="string" || !dataImage.test(item.image)) ||
+     new Set(products.map(item=>item.category)).size!==products.length)
+    return error("모델 사진과 상품 사진을 확인해 주세요.",400);
+  const inlineImage=source=>{
+    const mimeType=source.slice(5,source.indexOf(";"));
+    return {inlineData:{mimeType,data:source.match(dataImage)[1]}};
+  };
+  const parts=[
+    {text:"Create one photorealistic full-body fashion photograph by editing the first reference image. Keep the same adult model, face, identity, body proportions, background and lighting. Dress them in every following product reference at the indicated position. Preserve each item's color, material, silhouette and distinctive details. Match garment folds, lighting, scale and occlusion naturally. Keep the full head and feet inside the frame, with room around the entire outfit. Keep existing clothes where no replacement is specified. Never paste flat cutouts, duplicate the model, add unrequested accessories, or include captions."},
+    inlineImage(data.person),
+  ];
+  for(const item of products)parts.push({text:"Apply this product as "+wardrobeParts[item.category]+"."},inlineImage(item.image));
   const token=await googleToken(config.credential);
   const {project,location}=config;
   const host=location==="global"?"aiplatform.googleapis.com":location+"-aiplatform.googleapis.com";
-  const url="https://"+host+"/v1/projects/"+project+"/locations/"+location+"/publishers/google/models/virtual-try-on-001:predict";
+  const url="https://"+host+"/v1/projects/"+project+"/locations/"+location+"/publishers/google/models/gemini-3.1-flash-image:generateContent";
   const response=await fetch(url,{
     method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
-    body:JSON.stringify({instances:[{personImage:{image:{bytesBase64Encoded:person}},productImages:[{image:{bytesBase64Encoded:product}}]}],parameters:{sampleCount:1}}),
+    body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{responseModalities:["TEXT","IMAGE"],imageConfig:{aspectRatio:"3:4",imageSize:"1K"}}}),
     signal:AbortSignal.timeout(85000),
   });
   if(!response.ok)return error("Google Cloud에서 착장을 생성하지 못했어요.",502);
-  const image=(await response.json()).predictions?.[0];
-  if(!image?.bytesBase64Encoded)return error("착장 이미지를 받지 못했어요.",422);
-  return json({image:"data:"+(image.mimeType==="image/jpeg"?"image/jpeg":"image/png")+";base64,"+image.bytesBase64Encoded});
+  const result=await response.json();
+  const image=result.candidates?.flatMap(candidate=>candidate.content?.parts || [])
+    .find(part=>!part.thought && part.inlineData?.data && ["image/png","image/jpeg","image/webp"].includes(part.inlineData.mimeType))?.inlineData;
+  if(!image)return error("착장 이미지를 받지 못했어요. 다른 상품 조합을 시도해 주세요.",422);
+  return json({image:"data:"+image.mimeType+";base64,"+image.data});
 }
 
 async function shoppingImage(search){
@@ -154,14 +181,17 @@ async function shoppingImage(search){
 export async function ondoApi(request,env){
   const url=new URL(request.url);
   const route=url.pathname;
-  const owner=request.headers.get("oai-authenticated-user-id");
   if(request.method==="POST" && request.headers.get("origin")!==url.origin)return error("온도 페이지에서 요청해 주세요.",403);
   try{
-    if(route==="/api/auth/session" && request.method==="GET")return json({username:owner,displayName:owner?request.headers.get("oai-authenticated-user-email")?.split("@")[0] || null:null});
+    if(route.startsWith("/api/auth/"))return await accountApi(request,env.DB,route,readJson,json,error);
     if(route==="/api/status" && request.method==="GET")return json({configured:Boolean(vertexConfig(env))});
-    if(route==="/api/try-on" && request.method==="POST")return await tryOn(request,env,owner);
-    if(route==="/api/outfits")return await outfits(request,env.DB,owner);
-    if(route==="/api/ranking" || route==="/api/ranking/favorite")return await rankings(request,env.DB,owner,route.endsWith("/favorite"));
+    if(["/api/try-on","/api/outfits","/api/ranking","/api/ranking/favorite"].includes(route)){
+      const account=await accountFor(request,env.DB);
+      const owner=account?"account:"+account.username:null;
+      if(route==="/api/try-on" && request.method==="POST")return await tryOn(request,env,owner);
+      if(route==="/api/outfits")return await outfits(request,env.DB,owner);
+      if(route.startsWith("/api/ranking"))return await rankings(request,env.DB,owner,route.endsWith("/favorite"));
+    }
     if(route==="/api/shopping-image" && request.method==="GET")return await shoppingImage(url.searchParams);
     if(route==="/api/shopping" && request.method==="GET"){
       const query=(url.searchParams.get("q") || "").trim();

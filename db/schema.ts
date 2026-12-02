@@ -18,3 +18,22 @@ export const rankings = sqliteTable("rankings", {
   day: text("day").primaryKey(),
   votes: text("votes").notNull(),
 });
+
+export const accounts = sqliteTable("accounts", {
+  username: text("username").primaryKey(),
+  nickname: text("nickname").notNull(),
+  salt: text("salt").notNull(),
+  passwordHash: text("password_hash").notNull(),
+});
+
+export const sessions = sqliteTable("sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  username: text("username").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});
+
+export const loginAttempts = sqliteTable("login_attempts", {
+  client: text("client").primaryKey(),
+  expiresAt: integer("expires_at").notNull(),
+  attempts: integer("attempts").notNull(),
+});

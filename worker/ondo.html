@@ -90,8 +90,7 @@
       <p class="look-note" id="lookNote"></p>
       <div class="section-line studio-model"><strong>모델</strong><button id="modelOpen" class="profile"><span id="avatar" hidden>O</span><span id="profileName">내 모델</span></button></div><div id="selectedModels" aria-label="착장 모델 선택"></div><div id="lookItems"></div><button type="button" id="addLookProduct" class="outline">＋ 상품 추가</button>
       <div class="ai-fitting">
-        <label for="tryOnGarment">AI 실사 착장</label>
-        <select id="tryOnGarment" aria-label="착장할 옷"></select>
+        <fieldset id="tryOnGarments"><legend>AI 실사 착장</legend><div id="tryOnProducts"></div></fieldset>
         <button type="button" id="tryOnGenerate" class="outline">AI 착장 생성</button>
         <p id="tryOnStatus" role="status"></p>
       </div>
@@ -154,6 +153,7 @@
   <div class="commerce-scroll">
     <form id="loginForm">
       <label>아이디<input name="username" autocomplete="username" placeholder="영문·숫자·밑줄" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]+" required></label>
+      <label id="nicknameField" hidden>닉네임<input name="nickname" maxlength="24" autocomplete="nickname" disabled></label>
       <label>비밀번호<input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
       <button id="loginSubmit" type="submit" class="primary">로그인</button>
       <button id="loginSwitch" type="button" class="outline">회원가입</button>

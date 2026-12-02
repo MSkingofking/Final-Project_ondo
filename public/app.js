@@ -894,24 +894,39 @@ function init3D() {
     for(const button of document.querySelectorAll('[data-angle]')) button.disabled=true;
   }
 }
-const tryOnGarment=$('tryOnGarment');
+const tryOnProducts=$('tryOnProducts');
 const tryOnGenerate=$('tryOnGenerate');
 const tryOnStatus=$('tryOnStatus');
-let tryOnInputKey, tryOnResult, tryOnBusy=false;
+let tryOnListKey, tryOnInputKey, tryOnResult, tryOnBusy=false, tryOnRevision=0;
+
+function selectedTryOnProducts(){
+  const ids=new Set([...tryOnProducts.querySelectorAll('input:checked')].map(input=>input.value));
+  return look.filter(item=>ids.has(item.id));
+}
 
 function syncTryOn(){
-  const garments=look.filter(item=>['outer','top','bottom'].includes(item.category));
-  const selected=tryOnGarment.value;
-  const options=garments.map(item=>new Option(item.name,item.id));
-  tryOnGarment.replaceChildren(...options);
-  if(garments.some(item=>item.id===selected))tryOnGarment.value=selected;
-  tryOnGarment.disabled=!garments.length;
-  tryOnGenerate.disabled=!garments.length || tryOnBusy;
-  const key=JSON.stringify([window.ondoSelectedModel?.(),tryOnGarment.value]);
+  const products=look.filter(item=>Object.hasOwn(categories,item.category));
+  const listKey=JSON.stringify(products.map(item=>item.id));
+  if(tryOnListKey!==listKey){
+    const excluded=new Set([...tryOnProducts.querySelectorAll('input:not(:checked)')].map(input=>input.value));
+    const options=products.map(item=>{
+      const label=document.createElement('label');
+      const checkbox=document.createElement('input');
+      checkbox.type='checkbox';checkbox.value=item.id;checkbox.checked=!excluded.has(item.id);
+      label.append(checkbox,document.createTextNode(item.name));
+      return label;
+    });
+    tryOnProducts.replaceChildren(...options);
+    tryOnListKey=listKey;
+  }
+  const selected=selectedTryOnProducts();
+  tryOnGenerate.disabled=!selected.length || tryOnBusy;
+  const key=JSON.stringify([window.ondoSelectedModel?.(),selected.map(item=>item.id)]);
   if(key===tryOnInputKey)return;
   tryOnInputKey=key;
+  tryOnRevision++;
   tryOnResult=null;
-  tryOnStatus.textContent=garments.length?'':'코디에 상의, 하의 또는 아우터를 추가해 주세요.';
+  tryOnStatus.textContent=selected.length?'':'AI 착장에 넣을 상품을 선택해 주세요.';
   renderTryOnPhoto();
 }
 
@@ -940,12 +955,12 @@ async function tryOnImage(source){
   return canvas.toDataURL('image/jpeg',.9);
 }
 
-tryOnGarment.onchange=syncTryOn;
+tryOnProducts.onchange=syncTryOn;
 tryOnGenerate.onclick=async()=>{
   const model=window.ondoModels?.find(entry=>entry.id===window.ondoSelectedModel?.());
-  const garment=look.find(item=>item.id===tryOnGarment.value);
-  if(tryOnBusy || !model || !garment)return;
-  const inputKey=tryOnInputKey;
+  const items=selectedTryOnProducts();
+  if(tryOnBusy || !model || !items.length)return;
+  const revision=tryOnRevision;
   tryOnBusy=true;
   tryOnGenerate.disabled=true;
   tryOnStatus.textContent='AI 착장을 생성하고 있어요.';
@@ -954,21 +969,24 @@ tryOnGenerate.onclick=async()=>{
     if(!statusResponse.ok)throw Error('착장 서버 연결을 확인해 주세요.');
     const {configured}=await statusResponse.json();
     if(!configured)throw Error('AI 착장을 사용하려면 Google Cloud 프로젝트와 인증을 연결해 주세요.');
-    const [person,product]=await Promise.all([tryOnImage(model.image),tryOnImage(thumbnail(garment))]);
-    if(inputKey!==tryOnInputKey)return;
+    const [person,...products]=await Promise.all([
+      tryOnImage(model.image),
+      ...items.map(async item=>({category:item.category,image:await tryOnImage(thumbnail(item))}))
+    ]);
+    if(revision!==tryOnRevision)return;
     const response=await fetch('/api/try-on',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({person,product}),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({person,products}),
       signal:AbortSignal.timeout(100000)
     });
     const result=await response.json();
     if(!response.ok || !result.image)throw Error(result.error || '착장 이미지를 받지 못했어요.');
-    if(inputKey!==tryOnInputKey)return;
+    if(revision!==tryOnRevision)return;
     tryOnResult=result.image;
     renderTryOnPhoto();
     setStudioView(false);
-    tryOnStatus.textContent=garment.name+' · AI 착장 완료';
+    tryOnStatus.textContent=items.length+'개 상품 · AI 착장 완료';
   }catch(error){
-    if(inputKey===tryOnInputKey)tryOnStatus.textContent=error.name==='TimeoutError'?'생성 시간이 초과됐어요. 다시 시도해 주세요.':error.message;
+    if(revision===tryOnRevision)tryOnStatus.textContent=error.name==='TimeoutError'?'생성 시간이 초과됐어요. 다시 시도해 주세요.':error.message;
   }finally{
     tryOnBusy=false;
     syncTryOn();
