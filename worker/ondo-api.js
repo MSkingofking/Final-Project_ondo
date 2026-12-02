@@ -6,7 +6,6 @@ const productId=/^(?:[otbsh]\d+|(?:night|motion|detail|carry)-\d{2}|select-[1-4]
 const dataImage=/^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
 const json=(value,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 const error=(message,status)=>json({error:message},status);
-const b64url=value=>btoa(String.fromCharCode(...value)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
 
 async function readJson(request,max){
   if(request.headers.get("Content-Type")?.split(";")[0]!=="application/json")throw Error();
@@ -75,36 +74,18 @@ async function rankings(request,db,owner,changing){
   return json({day,votes:JSON.parse(snapshot.votes),username:owner,favorites});
 }
 
-function vertexConfig(env){
-  const project=env.GOOGLE_CLOUD_PROJECT;
-  const location=env.GOOGLE_CLOUD_IMAGE_LOCATION || "global";
-  return project && /^[a-z0-9-]+$/.test(project) && /^[a-z0-9-]+$/.test(location) && env.GOOGLE_CLOUD_SERVICE_ACCOUNT_JSON
-    ? {project,location,credential:env.GOOGLE_CLOUD_SERVICE_ACCOUNT_JSON}
-    : null;
-}
-
-async function googleToken(rawCredential){
-  const {client_email,private_key}=JSON.parse(rawCredential);
-  const keyBytes=Uint8Array.from(atob(private_key.replace(/-----[^-]+-----|\s+/g,"")),character=>character.charCodeAt(0));
-  const signingKey=await crypto.subtle.importKey("pkcs8",keyBytes,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
-  const encoder=new TextEncoder();
-  const now=Math.floor(Date.now()/1000);
-  const tokenEndpoint="https://oauth2.googleapis.com/token";
-  const header=b64url(encoder.encode(JSON.stringify({alg:"RS256",typ:"JWT"})));
-  const claims=b64url(encoder.encode(JSON.stringify({iss:client_email,scope:"https://www.googleapis.com/auth/cloud-platform",aud:tokenEndpoint,iat:now,exp:now+3600})));
-  const message=header+"."+claims;
-  const signature=new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5",signingKey,encoder.encode(message)));
-  const response=await fetch(tokenEndpoint,{method:"POST",body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:message+"."+b64url(signature)}),signal:AbortSignal.timeout(10000)});
-  if(!response.ok)throw Error("Token request failed");
-  return (await response.json()).access_token;
+function workersAiConfig(env){
+  const account=env.CLOUDFLARE_FREE_ACCOUNT_ID;
+  const token=env.CLOUDFLARE_WORKERS_AI_TOKEN;
+  return /^[a-f0-9]{32}$/i.test(account || "") && token ? {account,token} : null;
 }
 
 async function tryOn(request,env,owner){
-  const config=vertexConfig(env);
-  if(!config)return error("Google Cloud 프로젝트와 인증을 설정해 주세요.",503);
+  const config=workersAiConfig(env);
+  if(!config)return error("무료 AI 착장 서비스가 아직 연결되지 않았어요.",503);
   if(!owner)return error("로그인한 뒤 AI 착장을 생성해 주세요.",401);
   let data;
-  try{data=await readJson(request,10*1024*1024);}catch{return error("사진 요청 형식을 확인해 주세요.",400);}
+  try{data=await readJson(request,2*1024*1024);}catch{return error("사진 요청 형식을 확인해 주세요.",400);}
   const wardrobeParts={
     outer:"outerwear, worn outside the other layers",
     top:"upper-body garment, underneath outerwear if provided",
@@ -116,37 +97,51 @@ async function tryOn(request,env,owner){
     jewelry:"jewelry worn at its intended body position",
     glasses:"eyewear on the face",
   };
-  const person=typeof data?.person==="string" && data.person.match(dataImage)?.[1];
-  const products=data?.products;
-  if(!person || !Array.isArray(products) || products.length<1 || products.length>9 ||
-     products.some(item=>!item || !Object.hasOwn(wardrobeParts,item.category) ||
-       typeof item.image!=="string" || !dataImage.test(item.image)) ||
-     new Set(products.map(item=>item.category)).size!==products.length)
+  const person=typeof data?.person==="string" && data.person.match(dataImage);
+  const references=data?.references;
+  if(!person || !Array.isArray(references) || references.length<1 || references.length>3 ||
+    references.some(reference=>!Array.isArray(reference?.categories) ||
+      reference.categories.length<1 || reference.categories.length>3 ||
+      reference.categories.some(category=>!Object.hasOwn(wardrobeParts,category)) ||
+      typeof reference.image!=="string" || !dataImage.test(reference.image)))
     return error("모델 사진과 상품 사진을 확인해 주세요.",400);
-  const inlineImage=source=>{
-    const mimeType=source.slice(5,source.indexOf(";"));
-    return {inlineData:{mimeType,data:source.match(dataImage)[1]}};
-  };
-  const parts=[
-    {text:"Create one photorealistic full-body fashion photograph by editing the first reference image. Keep the same adult model, face, identity, body proportions, background and lighting. Dress them in every following product reference at the indicated position. Preserve each item's color, material, silhouette and distinctive details. Match garment folds, lighting, scale and occlusion naturally. Keep the full head and feet inside the frame, with room around the entire outfit. Keep existing clothes where no replacement is specified. Never paste flat cutouts, duplicate the model, add unrequested accessories, or include captions."},
-    inlineImage(data.person),
+  const categories=references.flatMap(reference=>reference.categories);
+  if(new Set(categories).size!==categories.length)return error("같은 종류의 상품은 한 번만 선택해 주세요.",400);
+
+  const prompt=[
+    "Edit image 0 into one photorealistic, full-body fashion photograph of the same person. Preserve face, body proportions, scene and lighting. Apply only the listed clothes and accessories from the reference images. Preserve their colors and shapes and blend their fabrics, shadows and folds naturally. The model wears outerwear outside their shirt. Preserve unspecified clothing. Keep the complete head and feet in frame. Output the edited photo only, without a collage, labels or added accessories.",
   ];
-  for(const item of products)parts.push({text:"Apply this product as "+wardrobeParts[item.category]+"."},inlineImage(item.image));
-  const token=await googleToken(config.credential);
-  const {project,location}=config;
-  const host=location==="global"?"aiplatform.googleapis.com":location+"-aiplatform.googleapis.com";
-  const url="https://"+host+"/v1/projects/"+project+"/locations/"+location+"/publishers/google/models/gemini-3.1-flash-image:generateContent";
+  const positions=["top-left","top-right","bottom-left"];
+  const form=new FormData();
+  const attach=(match,index)=>{
+    const bytes=Uint8Array.from(atob(match[1]),character=>character.charCodeAt(0));
+    const type=match[0].slice(5,match[0].indexOf(";"));
+    form.append("input_image_"+index,new Blob([bytes],{type}),"reference-"+index);
+  };
+  attach(person,0);
+  for(const [index,reference] of references.entries()){
+    attach(reference.image.match(dataImage),index+1);
+    if(reference.categories.length===1)prompt.push("Image "+(index+1)+" is "+wardrobeParts[reference.categories[0]]+".");
+    else{
+      const positionsInImage=reference.categories.map((category,slot)=>positions[slot]+": "+wardrobeParts[category]).join("; ");
+      prompt.push("Image "+(index+1)+" is a product reference board ("+positionsInImage+"). Ignore the white space and any empty cell.");
+    }
+  }
+  form.set("prompt",prompt.join(" "));
+  form.set("width","576");
+  form.set("height","768");
+  const url="https://api.cloudflare.com/client/v4/accounts/"+config.account+"/ai/run/@cf/black-forest-labs/flux-2-klein-4b";
   const response=await fetch(url,{
-    method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
-    body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{responseModalities:["TEXT","IMAGE"],imageConfig:{aspectRatio:"3:4",imageSize:"1K"}}}),
-    signal:AbortSignal.timeout(85000),
+    method:"POST",headers:{Authorization:"Bearer "+config.token},body:form,signal:AbortSignal.timeout(85000),
   });
-  if(!response.ok)return error("Google Cloud에서 착장을 생성하지 못했어요.",502);
-  const result=await response.json();
-  const image=result.candidates?.flatMap(candidate=>candidate.content?.parts || [])
-    .find(part=>!part.thought && part.inlineData?.data && ["image/png","image/jpeg","image/webp"].includes(part.inlineData.mimeType))?.inlineData;
-  if(!image)return error("착장 이미지를 받지 못했어요. 다른 상품 조합을 시도해 주세요.",422);
-  return json({image:"data:"+image.mimeType+";base64,"+image.data});
+  if(response.status===429 || response.status===402)return error("무료 AI 사용 한도에 도달했거나 요청이 많아요. 나중에 다시 시도해 주세요.",429);
+  if(response.status===401 || response.status===403)return error("무료 AI 연결 인증을 확인해 주세요.",503);
+  if(!response.ok)return error("무료 AI에서 착장 이미지를 생성하지 못했어요.",502);
+  const dataImageBase64=(await response.json()).result?.image;
+  const type=typeof dataImageBase64==="string" && (dataImageBase64.startsWith("/9j/")?"image/jpeg"
+    :dataImageBase64.startsWith("iVBOR")?"image/png":dataImageBase64.startsWith("UklGR")?"image/webp":null);
+  if(!type)return error("착장 이미지를 받지 못했어요. 다른 상품 조합을 시도해 주세요.",422);
+  return json({image:"data:"+type+";base64,"+dataImageBase64});
 }
 
 async function shoppingImage(search){
@@ -184,7 +179,7 @@ export async function ondoApi(request,env){
   if(request.method==="POST" && request.headers.get("origin")!==url.origin)return error("온도 페이지에서 요청해 주세요.",403);
   try{
     if(route.startsWith("/api/auth/"))return await accountApi(request,env.DB,route,readJson,json,error);
-    if(route==="/api/status" && request.method==="GET")return json({configured:Boolean(vertexConfig(env))});
+    if(route==="/api/status" && request.method==="GET")return json({configured:Boolean(workersAiConfig(env))});
     if(["/api/try-on","/api/outfits","/api/ranking","/api/ranking/favorite"].includes(route)){
       const account=await accountFor(request,env.DB);
       const owner=account?"account:"+account.username:null;

@@ -941,17 +941,31 @@ function renderTryOnPhoto(){
   $('studioModelCaption').textContent=selected.name+(tryOnResult?' · AI 착장':' · 모델 참고 사진');
 }
 
-async function tryOnImage(source){
-  const image=new Image();
-  image.src=source;
-  await image.decode();
-  const scale=Math.min(1,1536/Math.max(image.naturalWidth,image.naturalHeight));
+async function tryOnReference(sources){
+  const images=await Promise.all(sources.map(async source=>{
+    const image=new Image();image.src=source;
+    await image.decode();
+    return image;
+  }));
   const canvas=document.createElement('canvas');
-  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
-  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const size=480;
+  const board=images.length>1;
+  if(board)canvas.width=canvas.height=size;
+  else{
+    const image=images[0];
+    const scale=Math.min(1,size/Math.max(image.naturalWidth,image.naturalHeight));
+    canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  }
   const context=canvas.getContext('2d',{alpha:false});
   context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
-  context.drawImage(image,0,0,canvas.width,canvas.height);
+  for(const [index,image] of images.entries()){
+    if(!board){context.drawImage(image,0,0,canvas.width,canvas.height);continue;}
+    const cell=size/2;
+    const scale=Math.min((cell-16)/image.naturalWidth,(cell-16)/image.naturalHeight);
+    const width=image.naturalWidth*scale,height=image.naturalHeight*scale;
+    context.drawImage(image,index%2*cell+(cell-width)/2,Math.floor(index/2)*cell+(cell-height)/2,width,height);
+  }
   return canvas.toDataURL('image/jpeg',.9);
 }
 
@@ -968,14 +982,20 @@ tryOnGenerate.onclick=async()=>{
     const statusResponse=await fetch('/api/status');
     if(!statusResponse.ok)throw Error('착장 서버 연결을 확인해 주세요.');
     const {configured}=await statusResponse.json();
-    if(!configured)throw Error('AI 착장을 사용하려면 Google Cloud 프로젝트와 인증을 연결해 주세요.');
-    const [person,...products]=await Promise.all([
-      tryOnImage(model.image),
-      ...items.map(async item=>({category:item.category,image:await tryOnImage(thumbnail(item))}))
+    if(!configured)throw Error('무료 AI 착장 서비스가 아직 연결되지 않았어요.');
+    const groups=[];
+    const perReference=Math.ceil(items.length/3);
+    for(let index=0;index<items.length;index+=perReference)groups.push(items.slice(index,index+perReference));
+    const [person,...references]=await Promise.all([
+      tryOnReference([model.image]),
+      ...groups.map(async group=>({
+        categories:group.map(item=>item.category),
+        image:await tryOnReference(group.map(thumbnail))
+      }))
     ]);
     if(revision!==tryOnRevision)return;
     const response=await fetch('/api/try-on',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({person,products}),
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({person,references}),
       signal:AbortSignal.timeout(100000)
     });
     const result=await response.json();
