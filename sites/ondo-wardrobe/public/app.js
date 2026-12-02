@@ -89,8 +89,9 @@ async function changeOutfit(key,entry){
   const owner=outfitOwner, version=outfitVersion;
   outfitBusy=true;
   try{
+    const upload=entry && {...entry,image:entry.image?.startsWith('data:image/')?entry.image:undefined};
     const response=await fetch('/api/outfits',{
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,entry})
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,entry:upload})
     });
     const result=await response.json();
     if(version!==outfitVersion)return false;
@@ -284,7 +285,7 @@ function renderLookItems(){
     return row;
   }));
   $('addLookProduct').disabled=Object.keys(categories).every(category=>look.some(item=>item.category===category));
-  updateSave(); drawLook(); syncTryOn();
+  drawLook(); syncTryOn(); updateSave();
 }
 function refresh(reset = false) {
   if (reset) cycle = 0;
@@ -306,6 +307,14 @@ function openSavedLook(entry){
   $('studioView').dataset.savedLook='true';
   window.ondoSelectStudioModel?.(entry.modelId);
   updateLook();
+  tryOnRevision++;
+  tryOnResult=entry.image || null;
+  renderTryOnPhoto();
+  if(tryOnResult){
+    setStudioView(false);
+    tryOnStatus.textContent='저장한 AI 착장을 불러왔어요.';
+  }else tryOnStatus.textContent='';
+  updateSave();
   location.hash='studio';
 }
 async function removeSavedLook(key){
@@ -319,7 +328,8 @@ function savedLookCard(entry){
   const selected=window.ondoModels?.find(candidate=>candidate.id===entry.modelId) || window.ondoModels?.[0];
   const open=document.createElement('button');open.type='button';open.className='saved-look-open';
   const frame=document.createElement('div');frame.className='saved-look-photo model-photo-frame';frame.dataset.model=selected?.id || 'default';
-  const photo=new Image();photo.src=selected?.image || 'assets/default-model.jpg';photo.alt='';photo.loading='lazy';
+  const photo=new Image();photo.src=entry.image || selected?.image || 'assets/default-model.jpg';
+  photo.alt=entry.image?'저장한 AI 착장':'';photo.loading='lazy';
   frame.append(photo);
   const heading=document.createElement('strong');heading.textContent=entry.name;
   const modelName=document.createElement('span');modelName.textContent=selected?.name || '기본 모델';
@@ -367,7 +377,8 @@ function updateSave() {
   const exists = saved.some(entry=>entry.key===lookKey());
   $('saveLook').disabled=!look.length || outfitLoading;
   $('saveLook').setAttribute('aria-pressed',exists);
-  $('saveLook').textContent = exists ? '♥  저장됨 · 이름 변경' : '♡  코디 저장';
+  const newImage=tryOnResult?.startsWith('data:image/') && tryOnResult!==saved.find(entry=>entry.key===lookKey())?.image;
+  $('saveLook').textContent = exists && !newImage ? '♥  저장됨 · 이름 변경' : '♡  코디 저장';
 }
 const thumbnails = new Map();
 function thumbnail(item) {
@@ -588,7 +599,8 @@ $('saveLook').onclick=()=>{
   const key=lookKey();
   const existing=saved.find(entry=>entry.key===key);
   pendingLookSave=existing || {key,modelId:window.ondoSelectedModel?.() || 'default',name:$('lookName').textContent,ids:look.map(item=>item.id)};
-  $('saveLookTitle').textContent=existing?'코디 이름 변경':'코디 저장';
+  if(tryOnResult?.startsWith('data:image/'))pendingLookSave={...pendingLookSave,image:tryOnResult};
+  $('saveLookTitle').textContent=existing && pendingLookSave.image===existing.image?'코디 이름 변경':'코디 저장';
   saveLookName.value=pendingLookSave.name;
   saveLookDialog.showModal();
   saveLookName.select();
@@ -598,9 +610,18 @@ $('saveLookForm').onsubmit=async event=>{
   const name=saveLookName.value.trim();
   if(!name){saveLookName.focus();return;}
   const entry={...pendingLookSave,name};
+  const previewAtSave=entry.image;
+  if(entry.image?.startsWith('data:image/') && entry.image.length>1_000_000){
+    try{entry.image=await tryOnReference([entry.image],768);}
+    catch{toast('착장 이미지를 저장할 수 없어요. 다시 시도해 주세요.');return;}
+  }
   if(!await changeOutfit(entry.key,entry))return;
   if(lookKey()===entry.key){
-    appliedLook=entry;
+    appliedLook=saved.find(outfit=>outfit.key===entry.key);
+    if(tryOnResult===previewAtSave && appliedLook?.image){
+      tryOnResult=appliedLook.image;
+      renderTryOnPhoto();
+    }
     $('studioView').dataset.savedLook='true';
     updateLook();
   }
@@ -928,6 +949,7 @@ function syncTryOn(){
   tryOnResult=null;
   tryOnStatus.textContent=selected.length?'':'AI 착장에 넣을 상품을 선택해 주세요.';
   renderTryOnPhoto();
+  updateSave();
 }
 
 function renderTryOnPhoto(){
@@ -941,14 +963,13 @@ function renderTryOnPhoto(){
   $('studioModelCaption').textContent=selected.name+(tryOnResult?' · AI 착장':' · 모델 참고 사진');
 }
 
-async function tryOnReference(sources){
+async function tryOnReference(sources,size=480){
   const images=await Promise.all(sources.map(async source=>{
     const image=new Image();image.src=source;
     await image.decode();
     return image;
   }));
   const canvas=document.createElement('canvas');
-  const size=480;
   const board=images.length>1;
   if(board)canvas.width=canvas.height=size;
   else{
@@ -1003,6 +1024,7 @@ tryOnGenerate.onclick=async()=>{
     if(revision!==tryOnRevision)return;
     tryOnResult=result.image;
     renderTryOnPhoto();
+    updateSave();
     setStudioView(false);
     tryOnStatus.textContent=items.length+'개 상품 · AI 착장 완료';
   }catch(error){

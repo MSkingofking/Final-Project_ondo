@@ -6,6 +6,7 @@ export const outfits = sqliteTable("outfits", {
   name: text("name").notNull(),
   model: text("model_id").notNull(),
   products: text("product_ids").notNull(),
+  image: text("image"),
   updatedAt: integer("updated_at").notNull(),
 }, table => [primaryKey({ columns: [table.owner, table.key] })]);
 

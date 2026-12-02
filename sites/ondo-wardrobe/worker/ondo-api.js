@@ -25,13 +25,28 @@ async function readJson(request,max){
   }finally{reader.releaseLock();}
 }
 
+const outfitKey=/^[a-zA-Z0-9|,-]{1,600}$/;
+const maxOutfitImage=1_000_000;
+
+async function outfitImage(request,db,owner,key){
+  if(request.method!=="GET")return error("지원하지 않는 요청이에요.",405);
+  if(!owner)return error("로그인한 뒤 코디를 이용해 주세요.",401);
+  if(!key || !outfitKey.test(key))return error("코디 정보를 확인해 주세요.",400);
+  const record=await db.prepare("SELECT image FROM outfits WHERE owner=? AND outfit_key=?").bind(owner,key).first();
+  const image=record?.image?.match(dataImage);
+  if(!image)return error("저장한 착장 이미지를 찾을 수 없어요.",404);
+  const mime=image[0].slice(5,image[0].indexOf(";"));
+  const body=Uint8Array.from(atob(image[1]),character=>character.charCodeAt(0));
+  return new Response(body,{headers:{"Content-Type":mime,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+}
+
 async function outfits(request,db,owner){
   if(!owner)return error("로그인한 뒤 코디를 이용해 주세요.",401);
   if(request.method==="POST"){
     let data;
-    try{data=await readJson(request,8192);}catch{return error("코디 정보를 확인해 주세요.",400);}
+    try{data=await readJson(request,maxOutfitImage+8192);}catch{return error("코디 정보를 확인해 주세요.",400);}
     const {key,entry}=data ?? {};
-    if(typeof key!=="string" || !/^[a-zA-Z0-9|,-]{1,600}$/.test(key))return error("코디 정보를 확인해 주세요.",400);
+    if(typeof key!=="string" || !outfitKey.test(key))return error("코디 정보를 확인해 주세요.",400);
     if(entry===null){
       await db.prepare("DELETE FROM outfits WHERE owner=? AND outfit_key=?").bind(owner,key).run();
     }else{
@@ -40,14 +55,21 @@ async function outfits(request,db,owner){
          !Array.isArray(entry.ids) || !entry.ids.length || entry.ids.length>9 ||
          entry.ids.some(id=>typeof id!=="string" || !productId.test(id)) || new Set(entry.ids).size!==entry.ids.length)
         return error("코디 이름과 상품 정보를 확인해 주세요.",400);
-      await db.prepare(`INSERT INTO outfits (owner,outfit_key,name,model_id,product_ids,updated_at)
-        VALUES (?,?,?,?,?,?) ON CONFLICT(owner,outfit_key) DO UPDATE SET
-        name=excluded.name, model_id=excluded.model_id, product_ids=excluded.product_ids, updated_at=excluded.updated_at`)
-        .bind(owner,key,name,entry.modelId,JSON.stringify(entry.ids),Date.now()).run();
+      const image=entry.image ?? null;
+      if(image!==null && (typeof image!=="string" || image.length>maxOutfitImage || !dataImage.test(image)))
+        return error("착장 이미지 형식이나 크기를 확인해 주세요.",400);
+      await db.prepare(`INSERT INTO outfits (owner,outfit_key,name,model_id,product_ids,updated_at,image)
+        VALUES (?,?,?,?,?,?,?) ON CONFLICT(owner,outfit_key) DO UPDATE SET
+        name=excluded.name, model_id=excluded.model_id, product_ids=excluded.product_ids, updated_at=excluded.updated_at,
+        image=COALESCE(excluded.image,outfits.image)`)
+        .bind(owner,key,name,entry.modelId,JSON.stringify(entry.ids),Date.now(),image).run();
     }
   }else if(request.method!=="GET")return error("지원하지 않는 요청이에요.",405);
-  const {results}=await db.prepare("SELECT outfit_key, name, model_id, product_ids FROM outfits WHERE owner=? ORDER BY updated_at DESC, outfit_key").bind(owner).all();
-  return json({username:owner,outfits:results.map(row=>({key:row.outfit_key,name:row.name,modelId:row.model_id,ids:JSON.parse(row.product_ids)}))});
+  const {results}=await db.prepare("SELECT outfit_key, name, model_id, product_ids, image IS NOT NULL AS has_image FROM outfits WHERE owner=? ORDER BY updated_at DESC, outfit_key").bind(owner).all();
+  return json({username:owner,outfits:results.map(row=>({
+    key:row.outfit_key,name:row.name,modelId:row.model_id,ids:JSON.parse(row.product_ids),
+    ...(row.has_image?{image:"/api/outfits/image?key="+encodeURIComponent(row.outfit_key)}:{}),
+  }))});
 }
 
 async function rankings(request,db,owner,changing){
@@ -180,11 +202,12 @@ export async function ondoApi(request,env){
   try{
     if(route.startsWith("/api/auth/"))return await accountApi(request,env.DB,route,readJson,json,error);
     if(route==="/api/status" && request.method==="GET")return json({configured:Boolean(workersAiConfig(env))});
-    if(["/api/try-on","/api/outfits","/api/ranking","/api/ranking/favorite"].includes(route)){
+    if(["/api/try-on","/api/outfits","/api/outfits/image","/api/ranking","/api/ranking/favorite"].includes(route)){
       const account=await accountFor(request,env.DB);
       const owner=account?"account:"+account.username:null;
       if(route==="/api/try-on" && request.method==="POST")return await tryOn(request,env,owner);
       if(route==="/api/outfits")return await outfits(request,env.DB,owner);
+      if(route==="/api/outfits/image")return await outfitImage(request,env.DB,owner,url.searchParams.get("key"));
       if(route.startsWith("/api/ranking"))return await rankings(request,env.DB,owner,route.endsWith("/favorite"));
     }
     if(route==="/api/shopping-image" && request.method==="GET")return await shoppingImage(url.searchParams);
