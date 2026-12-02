@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>온도 · 나의 코디 스튜디오</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="three.min.js"></script><script defer src="app.js"></script><script defer src="fitting.js"></script><script defer src="catalog.js"></script><script defer src="shopping-ui.js"></script><script defer src="auth-ui.js"></script>
+</head>
+<body>
+<header class="header">
+  <div class="header-shell">
+    <div class="brand-weather">
+      <a class="logo" href="#home" aria-label="온도 홈"><img class="logo-mark" src="assets/ondo-hanger.png" alt="" width="37" height="30">ond<span>o.</span></a>
+      <button type="button" id="headerWeather" class="header-weather" aria-label="홈 맨 위로 이동"><strong id="headerTemperature">–°</strong><span id="headerWeatherLabel">현재 기온 확인 중</span></button>
+    </div>
+    <div class="header-navigation">
+      <div class="utility-nav"><button id="closetNav" data-page="closet">내 옷장</button><button id="loginOpen">로그인</button></div>
+      <div class="main-navigation">
+        <nav aria-label="메인 메뉴"><button data-page="home" class="nav active">HOME</button><button id="todayNav" data-page="studio" class="nav">STYLE</button><button data-page="browse" class="nav">CHOICE</button></nav>
+        <button id="drawerOpen" class="icon-button" aria-label="카테고리 메뉴 열기" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+      </div>
+    </div>
+  </div>
+</header>
+<main>
+<div id="catalogView">
+  <nav id="homeSections" class="subnav" aria-label="홈 계절별 추천">
+    <button class="active" data-edit="all" aria-pressed="true">추천</button><button data-edit="spring" aria-pressed="false">봄</button><button data-edit="summer" aria-pressed="false">여름</button><button data-edit="autumn" aria-pressed="false">가을</button><button data-edit="winter" aria-pressed="false">겨울</button><button data-edit="ranking" aria-pressed="false">랭킹</button>
+  </nav>
+  <div id="campaignBand">
+    <div class="campaign-gutter campaign-gutter-left" aria-hidden="true"></div>
+    <div class="campaign-gutter campaign-gutter-right" aria-hidden="true"></div>
+  <section id="campaign" aria-label="홈 룩북 배너" aria-roledescription="캐러셀">
+    <img id="campaignImage" src="assets/home-recommended.jpg" alt="" fetchpriority="high">
+    <div class="campaign-copy" aria-live="polite">
+      <p id="campaignTag">ONDO STYLE STUDIO</p>
+      <h1 id="campaignTitle">나만의 일상 스타일</h1>
+      <p id="campaignDescription">매일 손이 가는 옷과 액세서리</p>
+      <a id="campaignAction" href="#studio">STYLE 바로가기</a>
+    </div>
+    <button id="campaignPrev" class="campaign-arrow prev" type="button" aria-label="이전 배너"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4-8 8 8 8"/></svg></button>
+    <button id="campaignNext" class="campaign-arrow next" type="button" aria-label="다음 배너"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
+    <button id="campaignPosition" type="button" aria-label="1 / 5, 다음 배너">1 / 5 <span aria-hidden="true">›</span></button>
+  </section>
+  </div>
+  <div id="shopHeader" hidden><h1>CHOICE</h1><div id="catalogCategories" class="subnav" aria-label="숍 카테고리"></div></div>
+  <nav id="quickCategories" aria-label="이미지로 카테고리 탐색"></nav>
+  <section id="weatherMarquee" class="weather-marquee" aria-label="오늘의 날씨와 스타일" hidden>
+    <div class="marquee-window marquee-editorial"><div id="marqueeEditorial" class="marquee-track"></div></div>
+    <div class="marquee-window marquee-weather"><div id="marqueeWeather" class="marquee-track"></div></div>
+    <div class="marquee-window marquee-picks"><div id="marqueePicks" class="marquee-track"></div></div>
+    <div class="marquee-window marquee-style"><div id="marqueeStyle" class="marquee-track"></div></div>
+  </section>
+  <section id="catalog" aria-labelledby="catalogTitle">
+    <div class="catalog-head"><div><p class="eyebrow" id="catalogEyebrow">ONDO SELECT</p><div class="catalog-heading"><h2 id="catalogTitle">지금 둘러보기</h2><span id="catalogTemperature" class="catalog-temperature" hidden>–°</span></div></div><label class="catalog-search"><span aria-hidden="true">⌕</span><input id="catalogSearch" type="search" placeholder="상품명 또는 카테고리 검색" aria-label="상품명 또는 카테고리 검색"></label></div>
+    <div id="shopFilters" hidden><button id="filterCategories" class="outline">카테고리</button><select id="catalogStyle" aria-label="스타일 필터"><option value="">전체 스타일</option><option value="daily">데일리</option><option value="street">스트리트</option><option value="minimal">미니멀</option><option value="formal">격식</option></select><button id="filterReset" class="outline">초기화</button></div>
+    <div class="catalog-tools"><p id="catalogCount" aria-live="polite"></p><label><select id="catalogSort" aria-label="상품 정렬"><option value="default">추천순</option><option value="new">신규순</option><option value="name">상품명순</option></select></label></div>
+    <div id="catalogGrid"></div>
+  </section>
+</div>
+<div id="studioView" hidden>
+  <div class="mast"><div><p class="eyebrow">ONDO DAILY</p><h1>오늘, 뭐 입지?</h1></div></div>
+  <div class="grid">
+    <aside class="controls" aria-label="코디 조건">
+      <section class="weather">
+        <div class="section-line"><h2>날씨</h2><button id="locate" class="subtle" title="현재 위치 새로고침">◎ <span id="location">서울</span></button></div>
+        <div class="temperature"><strong id="temperature">–°</strong><span id="weatherIcon" class="weather-icon" aria-hidden="true">☀</span></div>
+        <p id="weatherText">날씨 확인 중</p>
+        <div class="weather-meta"><span>습도 <b id="humidity">–</b></span><span>계절 <b id="season">–</b></span></div>
+      </section>
+      <section class="preferences">
+        <h2>오늘의 분위기</h2>
+        <div class="chips" id="moods" aria-label="오늘의 분위기"><button aria-pressed="true" data-value="daily">데일리</button><button aria-pressed="false" data-value="street">스트리트</button><button aria-pressed="false" data-value="minimal">미니멀</button></div>
+        <h2>어디에 가나요?</h2>
+        <select id="occasion" aria-label="자리"><option value="everyday">일상 · 자유로운 자리</option><option value="office">출근 · 단정한 자리</option><option value="formal">격식 · 중요한 자리</option></select>
+      </section>
+      <button id="recommend" class="primary">✧ &nbsp; 코디 추천받기</button>
+    </aside>
+    <section class="stage" id="stage" aria-label="착장 미리보기">
+      <figure id="modelPreview" class="model-preview model-photo-frame">
+        <img id="studioModelPhoto" src="assets/default-model.jpg" alt="기본 실사 모델">
+        <figcaption id="studioModelCaption">모델 참고 사진</figcaption>
+      </figure>
+      <div class="stage-top"><div class="studio-view-switch" role="group" aria-label="모델 보기 방식"><button type="button" id="viewPhoto" aria-pressed="true">2D 실사</button><button type="button" id="view3D" aria-pressed="false">3D 코디</button></div><button id="rotate" aria-label="자동 회전 시작" aria-pressed="false" hidden>↻</button></div>
+      <div id="viewport" hidden tabindex="0" aria-label="드래그하거나 좌우 방향키로 모델을 회전하세요"></div>
+      <div class="stage-caption" id="stageAngleControls" hidden><span id="viewAngle">정면</span><div class="view-buttons"><button data-angle="0" aria-label="정면 보기" aria-pressed="true"></button><button data-angle="90" aria-label="측면 보기" aria-pressed="false"></button><button data-angle="180" aria-label="후면 보기" aria-pressed="false"></button></div><span>↔ &nbsp; 드래그하여 회전</span></div>
+    </section>
+    <aside class="look">
+      <p class="eyebrow">THE LOOK</p><h2 id="lookName">어반 레이어링</h2>
+      <p class="look-note" id="lookNote"></p>
+      <div class="section-line studio-model"><strong>모델</strong><button id="modelOpen" class="profile"><span id="avatar" hidden>O</span><span id="profileName">내 모델</span></button></div><div id="selectedModels" aria-label="착장 모델 선택"></div><div id="lookItems"></div><button type="button" id="addLookProduct" class="outline">＋ 상품 추가</button>
+      <div class="ai-fitting">
+        <label for="tryOnGarment">AI 실사 착장</label>
+        <select id="tryOnGarment" aria-label="착장할 옷"></select>
+        <button type="button" id="tryOnGenerate" class="outline">AI 착장 생성</button>
+        <p id="tryOnStatus" role="status"></p>
+      </div>
+      <button id="shopLook" class="primary shopping-cta">상품찾기</button><button id="saveLook" class="outline" aria-pressed="false">♡ &nbsp; 코디 저장</button>
+    </aside>
+  </div>
+  </div><section id="wardrobe" class="wardrobe" hidden>
+    <div class="section-line"><div><p class="eyebrow">FAVORITES</p><h2 id="wardrobeHeading" tabindex="-1">내 옷장</h2></div></div>
+    <div id="filters" class="chips" aria-label="옷장 카테고리"></div><div id="wardrobeItems"></div>
+  </section>
+</main>
+<footer><span>ondo.</span><a href="https://open-meteo.com/" target="_blank" rel="noopener">날씨 데이터 · Open-Meteo</a></footer>
+<dialog id="categoryDrawer" class="commerce-dialog" aria-labelledby="drawerTitle">
+  <div class="drawer-head"><h2 id="drawerTitle">카테고리</h2><button type="button" class="close" aria-label="카테고리 메뉴 닫기">×</button></div>
+  <div class="drawer-body commerce-scroll"><nav id="drawerNav" aria-label="대분류"></nav><section id="drawerContent" aria-label="세부 카테고리"></section></div>
+</dialog>
+<dialog id="addDialog" class="commerce-dialog login-dialog" aria-labelledby="addTitle"><div class="commerce-head"><h2 id="addTitle">옷 추가</h2><button type="button" class="close" aria-label="닫기">×</button></div><div class="commerce-scroll"><form id="addForm"><label>옷 이름<input name="name" required maxlength="50" placeholder="예: 올리브 트윌 재킷"></label>
+ <div class="form-row"><label>카테고리<select name="category" id="category"></select></label><label>대표 색상<input name="color" type="color" value="#777c58"></label></div>
+ <div class="form-row"><label>두께<select name="warm"><option value="1">얇음</option><option value="2" selected>보통</option><option value="3">두꺼움</option></select></label><label>스타일<select name="style"><option value="daily">데일리</option><option value="street">스트리트</option><option value="minimal">미니멀</option><option value="formal">격식</option></select></label></div>
+ <label>구입처 링크 <small>선택</small><input type="url" name="source" placeholder="https://"></label>
+ <label class="upload">＋ 상품 사진 추가 <small>정면 · 뒷면 · 디테일 · 최대 8장</small><input id="photos" type="file" accept="image/*" multiple></label>
+ <div id="photoPreview" class="photo-preview"></div><p id="uploadStatus" role="status"></p>
+ <button type="submit" class="primary">옷 사진 등록</button>
+</form></div></dialog>
+<dialog id="saveLookDialog" class="commerce-dialog login-dialog" aria-labelledby="saveLookTitle">
+  <div class="commerce-head"><h2 id="saveLookTitle">코디 저장</h2><button type="button" class="close" aria-label="닫기">×</button></div>
+  <div class="commerce-scroll"><form id="saveLookForm">
+    <label>코디 이름<input id="saveLookName" required maxlength="60" autofocus></label>
+    <button type="submit" class="primary">저장</button>
+  </form></div>
+</dialog>
+<dialog id="lookProductDialog" class="commerce-dialog login-dialog" aria-labelledby="lookProductTitle">
+  <div class="commerce-head"><h2 id="lookProductTitle">상품 추가</h2><button type="button" class="close" aria-label="닫기">×</button></div>
+  <div class="commerce-scroll"><form id="lookProductForm">
+    <label>카탈로그 상품<select id="lookProductSelect" required></select></label>
+    <img id="lookProductPreview" class="look-product-preview" alt="">
+    <button type="submit" class="primary" id="confirmLookProduct">추가</button>
+  </form></div>
+</dialog>
+<dialog id="modelDialog" class="commerce-dialog login-dialog" aria-labelledby="modelTitle"><div class="commerce-head"><h2 id="modelTitle">내 모델</h2><button type="button" class="close" aria-label="닫기">×</button></div><div class="commerce-scroll"><form id="modelForm"><label>모델 이름<input name="name" maxlength="24" required></label>
+ <div class="form-row"><label>키 (cm)<input name="height" type="number" min="140" max="210" required></label><label>체형<select name="fit"><option value="0.9">슬림</option><option value="1">기본</option><option value="1.14">넓은 어깨</option></select></label></div>
+ <label>피부 톤<input name="skin" type="color"></label><button type="submit" class="primary">모델 저장</button>
+</form></div></dialog>
+<dialog id="detailDialog" class="commerce-dialog" aria-labelledby="detailTitle">
+  <div class="commerce-head"><h2 id="detailTitle"></h2><button type="button" class="close" aria-label="상품 상세 닫기">×</button></div>
+  <div id="detailBody" class="commerce-scroll"></div>
+</dialog>
+<dialog id="shoppingDialog" class="commerce-dialog" aria-labelledby="shoppingTitle">
+  <div class="commerce-head"><h2 id="shoppingTitle">상품찾기</h2><button type="button" class="close" aria-label="상품찾기 닫기">×</button></div>
+  <div class="commerce-scroll">
+    <div class="shopping-reference"><img id="shoppingReference" alt=""><label>기준 상품<select id="shoppingItem"></select></label></div>
+    <form id="shoppingForm" class="shopping-query"><label>검색어<input id="shoppingQuery" required maxlength="80"></label><button class="primary shopping-cta" type="submit">검색</button></form>
+    <p id="shoppingStatus" role="status"></p>
+    <div id="shoppingResults"></div>
+    <div id="shoppingLinks" class="shopping-links"></div>
+  </div>
+</dialog>
+<dialog id="loginDialog" class="commerce-dialog login-dialog" aria-labelledby="loginTitle">
+  <div class="commerce-head"><h2 id="loginTitle">로그인</h2><button type="button" class="close" aria-label="로그인 창 닫기">×</button></div>
+  <div class="commerce-scroll">
+    <form id="loginForm">
+      <label>아이디<input name="username" autocomplete="username" placeholder="영문·숫자·밑줄" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]+" required></label>
+      <label>비밀번호<input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
+      <button id="loginSubmit" type="submit" class="primary">로그인</button>
+      <button id="loginSwitch" type="button" class="outline">회원가입</button>
+    </form>
+    <div id="accountPanel" hidden><p id="accountName"></p><button id="logout" class="outline" type="button">로그아웃</button></div>
+    <p id="loginStatus" role="status"></p>
+  </div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<div id="seasonEffect" aria-hidden="true"></div>
+</body></html>

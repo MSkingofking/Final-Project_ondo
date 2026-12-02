@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.*
+.ondo-accounts.json
+.ondo-accounts.json.tmp
+.ondo-ranking.json
+.ondo-ranking.json.tmp
+.ondo-outfits.sqlite*
