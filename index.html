@@ -83,40 +83,47 @@
         <p id="weatherText">날씨 확인 중</p>
         <div class="weather-meta"><span>습도 <b id="humidity">–</b></span><span>계절 <b id="season">–</b></span></div>
       </section>
-      <section class="preferences">
-        <h2>오늘의 분위기</h2>
-        <div class="chips" id="moods" aria-label="오늘의 분위기"><button aria-pressed="true" data-value="daily">데일리</button><button aria-pressed="false" data-value="street">스트리트</button><button aria-pressed="false" data-value="minimal">미니멀</button></div>
-        <h2>어디에 가나요?</h2>
-        <select id="occasion" aria-label="자리"><option value="everyday">일상 · 자유로운 자리</option><option value="office">출근 · 단정한 자리</option><option value="formal">격식 · 중요한 자리</option></select>
+      <section class="preferences studio-situation">
+        <label>장소<select id="occasion"><option value="room">내 방</option><option value="museum">미술관</option><option value="restaurant">레스토랑</option><option value="wedding">웨딩홀</option><option value="airport">공항</option><option value="cafe">카페</option><option value="office">오피스</option><option value="street">도심 거리</option><option value="park">공원</option></select></label>
+        <h2>스타일</h2>
+        <div class="chips" id="moods" aria-label="스타일"><button aria-pressed="true" data-value="daily">데일리</button><button aria-pressed="false" data-value="street">스트리트</button><button aria-pressed="false" data-value="minimal">미니멀</button></div>
       </section>
-      <button id="recommend" class="primary">✧ &nbsp; 코디 추천받기</button>
+      <section id="studioSuggestions" hidden aria-labelledby="studioSuggestionsTitle"><h2 id="studioSuggestionsTitle">추천 코디</h2><div id="studioSuggestionList"></div><p id="studioSuggestionStatus" role="status"></p></section>
     </aside>
+    <div class="studio-preview-panel">
     <section class="stage" id="stage" aria-label="착장 미리보기">
       <figure id="modelPreview" class="model-preview model-photo-frame">
         <img id="studioModelPhoto" src="assets/default-model.jpg" alt="기본 실사 모델">
-        <figcaption id="studioModelCaption">모델 참고 사진</figcaption>
+        <figcaption id="studioModelCaption" hidden>모델 참고 사진</figcaption>
       </figure>
       <div class="stage-top"><div class="studio-view-switch" role="group" aria-label="모델 보기 방식"><button type="button" id="viewPhoto" aria-pressed="true">2D 실사</button><button type="button" id="view3D" aria-pressed="false">3D 코디</button></div><button id="rotate" aria-label="자동 회전 시작" aria-pressed="false" hidden>↻</button></div>
       <div id="viewport" hidden tabindex="0" aria-label="드래그하거나 좌우 방향키로 모델을 회전하세요"></div>
-      <p id="studio3DStatus" class="studio-3d-status" role="status"></p>
+      <span id="studioPlaceLabel" hidden></span><p id="studio3DStatus" class="studio-3d-status" role="status"></p>
       <div class="stage-caption" id="stageAngleControls" hidden><span id="viewAngle">정면</span><div class="view-buttons"><button data-angle="0" aria-label="정면 보기" aria-pressed="true"></button><button data-angle="90" aria-label="측면 보기" aria-pressed="false"></button><button data-angle="180" aria-label="후면 보기" aria-pressed="false"></button></div><span>↔ &nbsp; 드래그하여 회전</span></div>
     </section>
-    <aside class="look">
-      <p class="eyebrow">THE LOOK</p><h2 id="lookName">어반 레이어링</h2>
-      <p class="look-note" id="lookNote"></p>
-      <div class="section-line studio-model"><strong>모델</strong><button id="modelOpen" class="profile"><span id="avatar" hidden>O</span><span id="profileName">내 모델</span></button></div><div id="selectedModels" aria-label="착장 모델 선택"></div><div id="lookItems"></div><button type="button" id="addLookProduct" class="outline">＋ 상품 추가</button>
-      <div class="ai-fitting">
-        <label for="tryOnGarment">AI 실사 착장</label>
-        <select id="tryOnGarment" aria-label="착장할 옷"></select>
-        <button type="button" id="tryOnGenerate" class="outline">AI 착장 생성</button>
+      <div class="studio-preview-actions">
+        <div class="studio-compare chips" role="group" aria-label="실사 착장 비교">
+          <button id="compareOriginal" type="button" aria-pressed="true">원본</button>
+          <button id="compareResult" type="button" aria-pressed="false">착장 예시</button>
+        </div>
+        <button type="button" id="tryOnGenerate" class="primary">AI 착장 생성</button>
+        <button id="saveLook" class="outline" aria-pressed="false">♡ &nbsp; 코디 저장</button>
         <p id="tryOnStatus" role="status"></p>
       </div>
-      <button id="shopLook" class="primary shopping-cta">상품찾기</button><button id="saveLook" class="outline" aria-pressed="false">♡ &nbsp; 코디 저장</button>
+    </div>
+    <aside class="look">
+      <div hidden><h2 id="lookName">어반 레이어링</h2><p id="lookNote"></p></div>
+      <button type="button" id="modelOpen" class="outline">모델 생성하기</button><div id="lookItems"></div><button type="button" id="addLookProduct" class="outline">＋ 상품 추가</button>
+      <div class="ai-fitting">
+        <label for="tryOnGarment">AI 실사 착장</label>
+        <select id="tryOnGarment" aria-label="코디에 담긴 상품"></select>
+      </div>
+      <button id="shopLook" class="outline shopping-cta">유사 상품 찾기</button>
     </aside>
   </div>
   </div><section id="wardrobe" class="wardrobe" hidden>
     <div class="section-line"><div><p class="eyebrow">FAVORITES</p><h2 id="wardrobeHeading" tabindex="-1">내 옷장</h2></div></div>
-    <div id="filters" class="chips" aria-label="옷장 카테고리"></div><div id="wardrobeItems"></div>
+    <div id="filters" class="chips" aria-label="옷장 카테고리"></div><section id="wardrobeOverviewLooks" aria-labelledby="wardrobeOverviewTitle" hidden><h3 id="wardrobeOverviewTitle">저장한 코디</h3><div id="wardrobeOverviewCards" class="saved-look-grid"></div></section><div id="wardrobeItems"></div>
   </section>
 </main>
 <footer><span>ondo.</span><a href="https://open-meteo.com/" target="_blank" rel="noopener">날씨 데이터 · Open-Meteo</a></footer>
@@ -142,15 +149,27 @@
 <dialog id="lookProductDialog" class="commerce-dialog login-dialog" aria-labelledby="lookProductTitle">
   <div class="commerce-head"><h2 id="lookProductTitle">상품 추가</h2><button type="button" class="close" aria-label="닫기">×</button></div>
   <div class="commerce-scroll"><form id="lookProductForm">
-    <label>카탈로그 상품<select id="lookProductSelect" required></select></label>
-    <img id="lookProductPreview" class="look-product-preview" alt="">
+    <div class="studio-picker-search">
+      <label>상품 검색<input id="lookProductSearch" type="search" placeholder="상품명 또는 카테고리"></label>
+      <label>카테고리<select id="lookProductCategory"></select></label>
+    </div>
+    <select id="lookProductSelect" hidden aria-label="선택한 상품"></select>
+    <p id="lookProductCount" role="status"></p>
+    <div id="lookProductOptions" aria-label="상품 목록"></div>
+    <p id="lookProductSelected" aria-live="polite">상품을 선택해 주세요.</p>
     <button type="submit" class="primary" id="confirmLookProduct">추가</button>
   </form></div>
 </dialog>
-<dialog id="modelDialog" class="commerce-dialog login-dialog" aria-labelledby="modelTitle"><div class="commerce-head"><h2 id="modelTitle">내 모델</h2><button type="button" class="close" aria-label="닫기">×</button></div><div class="commerce-scroll"><form id="modelForm"><label>모델 이름<input name="name" maxlength="24" required></label>
- <div class="form-row"><label>키 (cm)<input name="height" type="number" min="140" max="210" required></label><label>체형<select name="fit"><option value="0.9">슬림</option><option value="1">기본</option><option value="1.14">넓은 어깨</option></select></label></div>
- <label>피부 톤<input name="skin" type="color"></label><button type="submit" class="primary">모델 저장</button>
-</form></div></dialog>
+<dialog id="modelDialog" class="commerce-dialog" aria-labelledby="modelTitle">
+<div class="commerce-head"><h2 id="modelTitle">내 모델 만들기</h2><button type="button" class="close" aria-label="닫기">×</button></div>
+<div class="commerce-scroll model-creator"><form id="modelForm">
+<label>모델 이름<input name="name" maxlength="24" required></label>
+<div class="model-numbers"><label>키 (cm)<input name="height" type="number" min="140" max="210" required></label><label>몸무게 (kg)<input name="weight" type="number" min="35" max="160" required></label></div>
+<label>체형<select name="fit"><option value="0.9">슬림</option><option value="1">기본</option><option value="1.14">넓은 어깨</option><option value="1.25">볼륨 있는 체형</option></select></label>
+<fieldset class="model-tones"><legend>피부색</legend><div id="modelPalette" role="group" aria-label="피부색 팔레트"></div><label class="custom-tone">직접 선택<input name="skin" type="color"></label></fieldset>
+<button type="button" id="previewModel" class="outline">미리보기 생성</button><button type="submit" id="useCreatedModel" class="primary" disabled>이 모델 사용</button><p id="modelCreatorStatus" role="status"></p>
+</form><figure class="model-draft"><img id="draftModelPhoto" alt="입력값을 반영한 전신 모델 시안"><figcaption><strong>전신 미리보기</strong><span id="draftModelSpecs"></span><small>일러스트 시안 · AI 호출 없음</small></figcaption></figure></div>
+</dialog>
 <dialog id="detailDialog" class="commerce-dialog" aria-labelledby="detailTitle">
   <div class="commerce-head"><h2 id="detailTitle"></h2><button type="button" class="close" aria-label="상품 상세 닫기">×</button></div>
   <div id="detailBody" class="commerce-scroll"></div>
