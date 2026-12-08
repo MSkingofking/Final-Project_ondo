@@ -230,7 +230,8 @@ body[data-season-tone] .catalog-card .thumb,body[data-season-tone] #detailPhoto{
 .subnav,#quickCategories{scrollbar-width:none}
 .subnav::-webkit-scrollbar,#quickCategories::-webkit-scrollbar{display:none}
 .rank-badge{position:absolute;left:8px;top:8px;z-index:1;display:grid;place-items:center;min-width:25px;height:25px;padding:0 5px;border-radius:5px;background:#202124;color:#fff;font-size:12px;font-weight:800;pointer-events:none}
-.catalog-card small.rank-count{color:#8b3c33;margin-top:3px}
+.catalog-card .recommendation-count,.wardrobe-item .recommendation-count{display:block;color:#8b3c33;margin-top:3px;font-size:12px}
+.detail-meta .recommendation-count{color:#8b3c33;font-size:inherit}
 
 
 .header-weather{background:none;text-align:left;border-block:0;border-right:0;padding-block:0;padding-right:0}
