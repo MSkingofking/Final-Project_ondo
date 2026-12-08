@@ -14,7 +14,7 @@ const configured = Boolean(project && /^[a-z0-9-]+$/.test(project) && /^[a-z0-9-
 const auth = new GoogleAuth({scopes:['https://www.googleapis.com/auth/cloud-platform']});
 const port = Number(process.env.PORT || 4789);
 const staticFiles = new Map([['/','index.html'],['/index.html','index.html'],['/style.css','style.css'],['/app.js','app.js'],['/fitting.js','fitting.js'],['/catalog.js','catalog.js'],['/shopping-ui.js','shopping-ui.js'],['/auth-ui.js','auth-ui.js'],['/three.min.js','three.min.js']]);
-const contentTypes = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.jpg':'image/jpeg','.png':'image/png'};
+const contentTypes = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.glb':'model/gltf-binary','.jpg':'image/jpeg','.png':'image/png'};
 const imagePattern = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
 const maxBody = 10 * 1024 * 1024;
 let active = false;
@@ -100,7 +100,9 @@ const server = http.createServer(async (req,res)=>{
   }
   if (req.method === 'GET' && url.pathname === '/api/status') return json(res,200,{configured});
   if (req.method === 'POST' && url.pathname === '/api/try-on') return generate(req,res);
-  const route = staticFiles.get(url.pathname) || (/^\/assets\/[a-z0-9-]+\.(?:jpg|png)$/.test(url.pathname) ? url.pathname.slice(1) : '');
+  const lookbook = /^\/assets\/lookbook-(?:stage\.js|addons\.js|casual\.glb)$/.test(url.pathname)
+    ? 'sites/ondo-wardrobe/public'+url.pathname : '';
+  const route = staticFiles.get(url.pathname) || lookbook || (/^\/assets\/[a-z0-9-]+\.(?:jpg|png)$/.test(url.pathname) ? url.pathname.slice(1) : '');
   if (!route || !['GET','HEAD'].includes(req.method)) return json(res,404,{error:'페이지를 찾을 수 없습니다.'});
   try {
     const file = path.join(__dirname,route);

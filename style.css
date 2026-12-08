@@ -342,3 +342,9 @@ html.custom-thermo::-webkit-scrollbar,.custom-thermo .commerce-scroll::-webkit-s
 .look-product-row .item{flex:1;min-width:0}
 .look-product-row>.outline{flex:none;font-size:12px;padding:5px 8px}
 .look-product-preview{width:100%;height:170px;object-fit:contain;background:#f4f4f5;border-radius:8px}
+
+#stage[data-studio-mode=lookbook]{background:radial-gradient(ellipse at 51% 37%,#faf9f7 6%,#edeae6 69%,#e1dcd7)}
+#stage[data-studio-mode=lookbook]::before{display:none}
+.studio-3d-status{position:absolute;top:70px;left:16px;z-index:1;color:#4b4642;background:#ffffffcf;border-radius:5px;padding:4px 8px;font-size:12px;pointer-events:none}
+.studio-3d-status:empty{display:none}
+@media(max-width:420px){.stage-top .studio-view-switch button{padding-inline:8px}.studio-3d-status{left:12px}}

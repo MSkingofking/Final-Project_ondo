@@ -839,18 +839,65 @@ function disposeGroup(group) {
   group.traverse(mesh=>{if(mesh.isMesh){mesh.geometry.dispose();materials.add(mesh.material);}});
   for(const material of materials) material.dispose();
 }
+let studioMode='photo', lookbookAsset, lookbookLoading;
+let stageFill, stageKey, stageRim;
+const studioStatus=$('studio3DStatus');
+
+function removeStageBody() {
+  if (!body) return;
+  scene.remove(body);
+  if (body!==lookbookAsset?.group) disposeGroup(body);
+  body=null;
+}
+
+function applyStageLighting(isLookbook) {
+  scene.environment=isLookbook ? lookbookAsset?.environment.texture || null : null;
+  renderer.toneMappingExposure=isLookbook ? 1.02 : 1.24;
+  stageFill.intensity=isLookbook ? .54 : 2.25;
+  stageKey.intensity=isLookbook ? 1.5 : 2.35;
+  stageRim.intensity=isLookbook ? .26 : 1.65;
+}
+
+async function showLookbook() {
+  if (lookbookAsset || !renderer) return;
+  studioStatus.textContent='3D 룩북을 불러오는 중…';
+  if (lookbookLoading) return;
+  const loading=import('./assets/lookbook-stage.js').then(({loadLookbook})=>loadLookbook(renderer));
+  lookbookLoading=loading;
+  try {
+    lookbookAsset=await loading;
+    if (studioMode==='lookbook') drawLook();
+  } catch {
+    if (studioMode==='lookbook') studioStatus.textContent='3D 룩북을 불러오지 못했습니다. 다시 선택해 주세요.';
+  } finally {
+    lookbookLoading=null;
+  }
+}
+
 function drawLook() {
-  if(!renderer) return;
-  if(body) {scene.remove(body);disposeGroup(body);}
-  body=tailoredAvatar();body.rotation.y=rotation;scene.add(body);
+  if (!renderer || studioMode==='photo') return;
+  const isLookbook=studioMode==='lookbook';
+  if (!isLookbook || (body && body!==lookbookAsset?.group)) removeStageBody();
+  applyStageLighting(isLookbook);
+  if (isLookbook) {
+    body=lookbookAsset?.group || null;
+    if (body) studioStatus.textContent='룩북 샘플 착장';
+  } else {
+    body=tailoredAvatar();
+  }
+  if (body) {
+    body.rotation.y=rotation;
+    if (body.parent!==scene) scene.add(body);
+  }
   fitCamera();
 }
 function fitCamera() {
   if (!viewport.clientWidth || !viewport.clientHeight) return;
   const aspect = viewport.clientWidth/Math.max(viewport.clientHeight,1);
   const stageModel = window.ondoStageModel || model;
-  const center = 1.87*stageModel.height/175;
-  const height = Math.max(4.58*stageModel.height/175,2.44/aspect);
+  const isLookbook=studioMode==='lookbook';
+  const center=isLookbook ? 1.87 : 1.87*stageModel.height/175;
+  const height=isLookbook ? Math.max(aspect<1 ? 5.5 : 4.48,2.07/aspect) : Math.max(4.58*stageModel.height/175,2.44/aspect);
   camera.left=-height*aspect/2;camera.right=height*aspect/2;
   camera.top=height/2;camera.bottom=-height/2;
   camera.position.set(0,center+.50,8);camera.lookAt(0,center,0);
@@ -886,13 +933,13 @@ function init3D() {
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     viewport.append(renderer.domElement);
     scene=new THREE.Scene();camera=new THREE.OrthographicCamera(-1,1,2,-2,.1,30);
-    scene.add(new THREE.HemisphereLight('#fff5e5','#767e66',2.25));
-    const key=new THREE.DirectionalLight('#fff2da',2.35);
+    stageFill=new THREE.HemisphereLight('#fff5e5','#767e66',2.25);scene.add(stageFill);
+    const key=stageKey=new THREE.DirectionalLight('#fff2da',2.35);
     key.position.set(-3.6,6,4.2);key.castShadow=true;
     key.shadow.mapSize.set(1024,1024);
     Object.assign(key.shadow.camera,{left:-3,right:3,top:4,bottom:-4,near:.1,far:15});
     key.shadow.normalBias=.023;scene.add(key);
-    const rim=new THREE.DirectionalLight('#eff2dc',1.65);rim.position.set(3,4,-4);scene.add(rim);
+    const rim=stageRim=new THREE.DirectionalLight('#eff2dc',1.65);rim.position.set(3,4,-4);scene.add(rim);
     const floor=new THREE.Mesh(new THREE.PlaneGeometry(16,16),new THREE.ShadowMaterial({opacity:.15}));
     floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
     new ResizeObserver(fitCamera).observe(viewport);
@@ -1035,19 +1082,31 @@ tryOnGenerate.onclick=async()=>{
   }
 };
 
-function setStudioView(is3D){
+function setStudioView(mode){
+  studioMode=mode;
+  const is3D=mode!=='photo';
   $('modelPreview').hidden=is3D;
   viewport.hidden=!is3D;
   $('stageAngleControls').hidden=!is3D;
   $('rotate').hidden=!is3D;
-  $('viewPhoto').setAttribute('aria-pressed',!is3D);
-  $('view3D').setAttribute('aria-pressed',is3D);
-  if(is3D && renderer)fitCamera();
-  if(!is3D)toggleRotation(false);
+  $('viewPhoto').setAttribute('aria-pressed',mode==='photo');
+  $('view3D').setAttribute('aria-pressed',mode==='lookbook');
+  $('viewOutfit3D').setAttribute('aria-pressed',mode==='outfit');
+  $('stage').dataset.studioMode=mode;
+  toggleRotation(false);
+  studioStatus.textContent='';
+  if (!is3D) return;
+
+  if (!renderer && !viewport.querySelector('canvas')) init3D();
+  if (!renderer) return;
+  viewport.focus({preventScroll:true});
+  drawLook();
+  if (mode==='lookbook') showLookbook();
 }
-$('viewPhoto').onclick=()=>setStudioView(false);
-$('view3D').onclick=()=>setStudioView(true);
-init3D();updateProfile();renderWardrobe();refresh();
+$('viewPhoto').onclick=()=>setStudioView('photo');
+$('view3D').onclick=()=>setStudioView('lookbook');
+$('viewOutfit3D').onclick=()=>setStudioView('outfit');
+updateProfile();renderWardrobe();refresh();
 wardrobeDB().then(records=>{
   const known=new Set(items.map(item=>item.id));
   items=[...records.filter(item=>!known.has(item.id)).sort((a,b)=>b.id.localeCompare(a.id)),...items];
