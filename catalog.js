@@ -51,14 +51,31 @@ function searchText(item) {
 }
 items.push(...extraProducts);
 let closetIds=new Set(read('catalog-closet',[]));
-let rankingHasVotes=false;
 let favoritesAccount=null,rankingSnapshot={day:null,votes:{}},rankingRequest=0,favoriteBusy=false;
 const countFormat=new Intl.NumberFormat('ko-KR');
-const sampleCounts=new Map(catalogItems.map((item,index)=>[item.id,80+(index*677+index*index*23+1019)%3400]));
-function rankCount(item){return rankingHasVotes?(rankingSnapshot.votes[item.id]||0):sampleCounts.get(item.id);}
+function initialRecommendationCount(id) {
+  // Derive a stable sample count from the product ID, independent of display order.
+  let hash=2166136261;
+  for(const character of id)hash=Math.imul(hash ^ character.charCodeAt(0),16777619);
+  return 80+(hash>>>0)%3400;
+}
+const initialCounts=new Map(catalogItems.map(item=>[item.id,initialRecommendationCount(item.id)]));
+function rankCount(id){
+  return (initialCounts.get(id) ?? 0)+(rankingSnapshot.votes[id] ?? 0);
+}
+function renderRecommendationCount(label){
+  label.textContent='추천 '+countFormat.format(rankCount(label.dataset.recommendationId));
+}
+function recommendationCount(item){
+  const label=document.createElement('small');
+  label.className='recommendation-count';
+  label.dataset.recommendationId=item.id;
+  label.title='초기 추천수와 로그인 즐겨찾기 집계의 합계';
+  renderRecommendationCount(label);
+  return label;
+}
 function applyRanking(payload){
   rankingSnapshot={day:payload.day,votes:payload.votes};
-  rankingHasVotes=Object.values(payload.votes).some(count=>count>0);
   if(payload.username===favoritesAccount && favoritesAccount)closetIds=new Set(payload.favorites);
   renderWardrobe();
   for(const button of document.querySelectorAll('[data-favorite-id]')){
@@ -66,6 +83,7 @@ function applyRanking(payload){
     if(item)renderFavorite(button,item);
   }
   if(page==='home' && homeEdit==='ranking')renderCatalog();
+  for(const label of document.querySelectorAll('[data-recommendation-id]'))renderRecommendationCount(label);
 }
 async function refreshRanking(){
   const revision=++rankingRequest;
@@ -91,7 +109,17 @@ const models = [
   {id:'ian',name:'이안',image:'assets/model-ian.jpg',height:179,fit:.95,skin:'#b88065'}
 ];
 window.ondoModels=models;
-let studioModel='default';
+function createdModelEntry(profile){return {...profile,id:'custom',image:modelDraftImage(profile)};}
+if(model.created)models.push(createdModelEntry(model));
+let studioModel=model.created?'custom':'default';
+if(model.created)window.ondoStageModel=models.at(-1);
+window.ondoUseCreatedModel=profile=>{
+  const entry=createdModelEntry(profile);
+  const index=models.findIndex(item=>item.id==='custom');
+  if(index===-1)models.push(entry);else models[index]=entry;
+  studioModel='custom';window.ondoStageModel=entry;
+  renderModels();setStudioView(false);drawLook();updateSave();
+};
 let catalogFilter='all', subtype=null, shopSeason='all', page='home';
 let homeEdit='all', drawerCategory='outer';
 const pages=['home','browse','studio','closet'];
@@ -314,7 +342,7 @@ function renderCatalog() {
   const home=page==='home';
   const byTemperature=home && homeEdit==='all';
   const ranking=home && homeEdit==='ranking';
-  const ranked=ranking?[...catalogItems].sort((a,b)=>rankCount(b)-rankCount(a) || a.id.localeCompare(b.id)).slice(0,100):null;
+  const ranked=ranking?[...catalogItems].sort((a,b)=>rankCount(b.id)-rankCount(a.id) || a.id.localeCompare(b.id)).slice(0,100):null;
   const positions=ranking?new Map(ranked.map((item,index)=>[item.id,index+1])):null;
   $('catalogSort').parentElement.hidden=ranking;
   $('catalogTemperature').hidden=!byTemperature;
@@ -338,14 +366,13 @@ function renderCatalog() {
   $('catalogTitle').textContent=home ? homeEdit==='all'?'Today':ranking?'즐겨찾기 랭킹':edits[homeEdit]+' 추천 상품' : subtype?.[0] || (catalogFilter==='all'?'전체 상품':categories[catalogFilter]);
   if(!home && seasonal) $('catalogTitle').textContent=edits[shopSeason]+' · '+$('catalogTitle').textContent;
   $('catalogEyebrow').hidden=!home;
-  $('catalogCount').textContent=ranking?'상위 '+matching.length+'개 · 예시 수 + 로그인 집계'+(rankingSnapshot.day?' · '+rankingSnapshot.day+' 기준':''):'전체 '+matching.length+'개';
+  $('catalogCount').textContent=ranking?'상위 '+matching.length+'개 · 초기 추천수 + 로그인 즐겨찾기 집계'+(rankingSnapshot.day?' · '+rankingSnapshot.day+' 기준':''):'전체 '+matching.length+'개';
   $('catalogGrid').replaceChildren(...matching.map(item=>{
     const card=favoriteCard(item,'catalog-card');
     card.querySelector('img').loading='lazy';
     if(ranking){
       const rank=document.createElement('span');rank.className='rank-badge';rank.textContent=positions.get(item.id);
-      const count=document.createElement('small');count.className='rank-count';count.textContent=(rankingHasVotes?'즐겨찾기 ':'예시 즐겨찾기 ')+countFormat.format(rankCount(item));
-      card.prepend(rank);card.querySelector('.catalog-card span').append(count);
+      card.prepend(rank);
     }
     return card;
   }));
@@ -500,27 +527,30 @@ function favoriteButton(item,detail=false){
 }
 function favoriteCard(item,kind){
   const tile=document.createElement('div');tile.className='product-tile';
-  tile.append(itemButton(item,kind),favoriteButton(item));
+  const button=itemButton(item,kind);
+  if(initialCounts.has(item.id))button.querySelector('span').append(recommendationCount(item));
+  tile.append(button,favoriteButton(item));
   return tile;
 }
 window.ondoFavoriteCard=favoriteCard;
 function catalogDetailActions(item){
-  $('detailBody').append(favoriteButton(item,true));
+  if(initialCounts.has(item.id))$('detailBody').querySelector('.detail-meta').append(' · ',recommendationCount(item));
+  const styleAround=document.createElement('button');
+  styleAround.type='button';styleAround.className='outline';styleAround.textContent='이 상품 중심으로 코디';
+  styleAround.onclick=()=>{
+    clearAppliedLook();
+    pinned.set(item.category,item);
+    cycle=0;
+    $('detailDialog').close();
+    updateLook();
+    setPage('studio');
+    $('lookNote').textContent=item.name+' 중심 · '+$('lookNote').textContent;
+  };
+  $('detailBody').append(styleAround,favoriteButton(item,true));
 }
 function renderModels() {
   syncTryOn();
   renderTryOnPhoto();
-  $('selectedModels').replaceChildren(...models.map(entry=>{
-    const button=document.createElement('button');button.type='button';button.setAttribute('aria-pressed',entry.id===studioModel);
-    const image=new Image();image.src=entry.image;image.alt='';
-    const name=document.createElement('span');name.textContent=entry.name;
-    button.append(image,name);
-    button.onclick=()=>{
-      window.ondoSelectStudioModel(entry.id);
-      $('selectedModels').querySelector('[aria-pressed="true"]').focus();
-    };
-    return button;
-  }));
 }
 window.ondoSelectedModel=()=>studioModel;
 window.ondoSelectStudioModel=id=>{
