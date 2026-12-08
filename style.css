@@ -191,7 +191,7 @@ body[data-season-tone] .catalog-card .thumb,body[data-season-tone] #detailPhoto{
 .commerce-head h2{font-size:clamp(19px,3vw,25px);letter-spacing:-.045em;overflow-wrap:anywhere}
 .commerce-head .close{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:50%;background:#f1f2f6;color:#252a36}
 .commerce-head .close:hover{background:#e5e6ee}
-.commerce-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b8bdca transparent;scrollbar-gutter:stable;padding:17px 20px 21px}
+.commerce-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:17px 20px 21px}
 #detailBody.commerce-scroll{margin-top:0}
 #detailPhoto{width:100%;height:min(42dvh,330px);aspect-ratio:auto;object-fit:contain;border-radius:12px}
 .shopping-reference{display:grid;grid-template-columns:68px minmax(0,1fr);gap:12px;align-items:center;margin-bottom:12px}
@@ -211,43 +211,6 @@ body[data-season-tone] .catalog-card .thumb,body[data-season-tone] #detailPhoto{
 .primary.shopping-cta:hover{background:#f47b6f;border-color:#f47b6f}
 .header .logo span,.header-weather strong,.catalog-temperature{color:#ef6253}
 .header .logo .logo-mark{display:block;width:auto;height:1.08em;object-fit:contain;margin-right:.12em;flex:none}
-/* Thermometer scrollbar */
-:root{--scroll-coral:#ef6253;--scroll-track:#f0eeef}
-html,.commerce-scroll{scrollbar-color:auto;scrollbar-width:auto}
-html::-webkit-scrollbar,.commerce-scroll::-webkit-scrollbar{width:12px}
-html::-webkit-scrollbar-track,.commerce-scroll::-webkit-scrollbar-track{
-  background:
-    linear-gradient(#dcd6d7,#dcd6d7) center / 2px 100% no-repeat,
-    repeating-linear-gradient(to bottom,transparent 0 12px,#ded8d9 12px 13px) right 3px top / 3px 100% no-repeat,
-    var(--scroll-track);
-  border-radius:10px
-}
-html::-webkit-scrollbar-thumb,.commerce-scroll::-webkit-scrollbar-thumb{
-  background:linear-gradient(to bottom,var(--scroll-coral) 0%,#da463c 78%,#bd302b 100%);
-  background-clip:padding-box;border:2px solid transparent;border-radius:10px;min-height:30px
-}
-html::-webkit-scrollbar-thumb:hover,.commerce-scroll::-webkit-scrollbar-thumb:hover{background-color:#cc342e;background-image:none;background-clip:padding-box}
-html::-webkit-scrollbar-corner,.commerce-scroll::-webkit-scrollbar-corner{background:transparent}
-@supports not selector(::-webkit-scrollbar){
-  html,.commerce-scroll{scrollbar-color:var(--scroll-coral) var(--scroll-track);scrollbar-width:thin}
-}
-@media(forced-colors:active){
-  html,.commerce-scroll{scrollbar-color:auto}
-  html::-webkit-scrollbar-thumb,.commerce-scroll::-webkit-scrollbar-thumb{background:CanvasText}
-  html::-webkit-scrollbar-track,.commerce-scroll::-webkit-scrollbar-track{background:Canvas}
-}
-/* Compact thermometer rail */
-html.custom-thermo,.custom-thermo .commerce-scroll{scrollbar-width:none}
-html.custom-thermo::-webkit-scrollbar,.custom-thermo .commerce-scroll::-webkit-scrollbar{display:none}
-.custom-thermo .commerce-scroll{padding-right:22px}
-.thermo-scrollbar{position:absolute;width:9px;right:4px;top:70px;bottom:14px;z-index:2;touch-action:none;border-radius:8px;outline-offset:1px;
-  background:
-    repeating-linear-gradient(to bottom,#a79a9e 0 1px,transparent 1px 25px) center top / 9px 100% no-repeat,
-    repeating-linear-gradient(to bottom,#c8bdc0 0 1px,transparent 1px 5px) center top / 5px 100% no-repeat,
-    linear-gradient(#e1d8da,#e1d8da) center / 1px 100% no-repeat,#f7f3f4}
-.thermo-scrollbar.thermo-page{position:fixed;top:5px;right:3px;bottom:5px;z-index:18}
-.thermo-thumb{position:absolute;left:1px;top:0;width:7px;border-radius:999px;overflow:hidden;cursor:grab;background:linear-gradient(#f87a69 0%,#ef6253 31%,#d53a34 100%);box-shadow:0 1px 4px #9d322f45}
-.thermo-scrollbar:active .thermo-thumb{cursor:grabbing}
 .shopping-links .naver-link{background:#e5f8ed;border-color:#d0eddd;color:#146344}
 .shopping-links .naver-link:hover{background:#d3f0df}
 .shopping-links .lotte-link{background:#fff0ef;border-color:#f6dad7;color:#8c3338}
@@ -348,3 +311,55 @@ html.custom-thermo::-webkit-scrollbar,.custom-thermo .commerce-scroll::-webkit-s
 .studio-3d-status{position:absolute;top:70px;left:16px;z-index:1;color:#4b4642;background:#ffffffcf;border-radius:5px;padding:4px 8px;font-size:12px;pointer-events:none}
 .studio-3d-status:empty{display:none}
 @media(max-width:420px){.stage-top .studio-view-switch button{padding-inline:8px}.studio-3d-status{left:12px}}
+
+/* Desktop sizing for the existing ONDO layouts */
+@media(min-width:1000px){
+  .header{min-height:82px}
+  main,footer,.header-shell{max-width:1280px;padding-inline:40px}
+  .header .logo{font-size:36px}
+  .header-weather strong{font-size:20px}
+  .utility-nav{margin-top:6px;gap:16px}
+  .main-navigation{min-height:54px}
+  .header nav{gap:26px}
+  .header .nav{min-height:52px;font-size:18px}
+  .icon-button svg{width:24px;height:24px}
+
+  #homeSections{min-height:42px}
+  .subnav{gap:24px}
+  .subnav button{font-size:14px;padding:9px 1px 11px}
+  #campaignBand{
+    width:min(100%,1200px);
+    margin-inline:auto;
+    margin-block:16px;
+  }
+  #campaignBand #campaign{
+    aspect-ratio:3 / 1;
+    border-radius:16px;
+  }
+  #campaignBand .campaign-gutter{display:none}
+  #campaign .campaign-copy h1{font-size:clamp(32px,3.2vw,46px)}
+  #campaign .campaign-copy #campaignDescription{font-size:14px}
+  #campaign #campaignAction{font-size:14px;min-height:40px;padding:8px 17px}
+
+  #quickCategories{gap:8px;padding:10px 0 17px;margin-bottom:14px}
+  #quickCategories img{width:min(100%,78px)}
+  .weather-marquee{left:auto;translate:none;width:100%}
+  .marquee-editorial .marquee-entry,.marquee-style .marquee-entry{font-size:19px;padding-block:5px}
+  .marquee-picks .marquee-entry{font-size:15px;padding-block:5px}
+  .marquee-weather .marquee-entry{font-size:11px;padding-block:5px}
+
+  #shopHeader{padding-top:18px}
+  #shopHeader h1{font-size:28px;margin-bottom:12px}
+  .catalog-head{margin:7px 0 12px}
+  .catalog-head h2{font-size:24px}
+  .catalog-temperature{font-size:15px}
+  .catalog-tools{padding:8px 0 10px}
+  #catalogGrid{gap:18px 14px}
+
+  #studioView .mast{padding:23px 0 18px}
+  #studioView .mast h1{font-size:38px;letter-spacing:-.065em}
+  #studioView .look{padding:16px}
+  #studioView .look h2{font-size:21px}
+  #studioView #stage{height:500px}
+  #studioView #stage:has(.model-preview:not([hidden])){width:min(100%,375px);height:auto}
+}
