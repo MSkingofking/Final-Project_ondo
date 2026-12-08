@@ -111,7 +111,7 @@ const models = [
 window.ondoModels=models;
 let studioModel='default';
 let catalogFilter='all', subtype=null, shopSeason='all', page='home';
-let homeEdit='all', drawerCategory='outer';
+let homeEdit='all', drawerCategory='outer', rankingCategory='all';
 const pages=['home','browse','studio','closet'];
 const categoryLabels={all:'전체',...categories};
 const thumbnailSets={
@@ -181,7 +181,18 @@ const homeSlides={
   autumn:['autumn','AUTUMN LOOKBOOK','깊어지는 가을의 색','스웨이드와 부드러운 레이어링'],
   winter:['winter','WINTER LOOKBOOK','따뜻하게 겹쳐 입는 겨울','볼륨 패딩과 겨울 액세서리']
 };
-const slideKeys=Object.keys(homeSlides);
+const recommendationSlides=[
+  ['recommend-warm','ONDO SELECT','오늘 기온에 맞는\n따뜻한 코디','패딩부터 머플러까지','warm'],
+  ['recommend-layering','ONDO SELECT','찬 바람 부는 날\n따뜻한 레이어링','기온에 맞춰 고른 아이템','cool'],
+  ['recommend-daily','ONDO SELECT','매일 손이 가는\n데일리 아이템','니트·목도리·신발','light'],
+  homeSlides.all,
+];
+const campaignDuration=5000;
+const campaign=$('campaign');
+const campaignFrame=$('campaignFrame');
+const campaignControls=['campaignPrev','campaignNext','campaignPosition'].map($);
+const campaignMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let recommendationIndex=0,campaignTimer;
 const campaignPhoto=$('campaignImage');
 const campaignBand=$('campaignBand');
 function updateCampaignEdge() {
@@ -199,16 +210,20 @@ function updateCampaignEdge() {
 campaignPhoto.addEventListener('load',updateCampaignEdge);
 updateCampaignEdge();
 
-function renderCampaign() {
-  const visible=page==='home' && homeEdit!=='ranking';
-  $('campaignBand').hidden=!visible;
-  const marquee=$('weatherMarquee');
-  marquee.hidden=!visible;
-  marquee.dataset.edit=homeEdit;
-  if(!visible)return;
-  updateHomeWeather();
-  const [image,tag,title,description]=homeSlides[homeEdit];
-  campaignBand.dataset.edit=homeEdit;
+function campaignIsRotating() {
+  return page==='home' && homeEdit==='all';
+}
+function scheduleCampaign() {
+  clearTimeout(campaignTimer);
+  if(campaignIsRotating() && !document.hidden && !campaignMotion.matches) {
+    campaignTimer=setTimeout(()=>moveCampaign(1),campaignDuration);
+  }
+}
+function renderCampaignSlide() {
+  const [image,tag,title,description,artwork]=campaignIsRotating()
+    ? recommendationSlides[recommendationIndex] : homeSlides[homeEdit];
+  if(artwork)campaignFrame.dataset.artwork=artwork;
+  else delete campaignFrame.dataset.artwork;
   const photoSource='assets/home-'+image+'.jpg';
   if(campaignPhoto.getAttribute('src')!==photoSource){
     campaignBand.style.removeProperty('--campaign-edge');
@@ -217,10 +232,35 @@ function renderCampaign() {
   $('campaignTag').textContent=tag;
   $('campaignTitle').textContent=title;
   $('campaignDescription').textContent=description;
-  const position=(slideKeys.indexOf(homeEdit)+1)+' / '+slideKeys.length;
-  $('campaignPosition').firstChild.nodeValue=position+' ';
-  $('campaignPosition').setAttribute('aria-label',position+', 다음 배너');
+  if(campaignIsRotating()){
+    const position=(recommendationIndex+1)+'/'+recommendationSlides.length;
+    $('campaignPosition').firstChild.nodeValue=position+' ';
+    $('campaignPosition').setAttribute('aria-label',position+', 다음 배너');
+  }
 }
+function clearCampaignTransition() {
+  campaign.querySelector('[data-outgoing]')?.remove();
+  for(const animation of campaignFrame.getAnimations())animation.cancel();
+}
+function renderCampaign() {
+  clearCampaignTransition();
+  const visible=page==='home' && homeEdit!=='ranking';
+  campaignBand.hidden=!visible;
+  const marquee=$('weatherMarquee');
+  marquee.hidden=!visible;
+  marquee.dataset.edit=homeEdit;
+  for(const control of campaignControls)control.hidden=!campaignIsRotating();
+  if(!campaignIsRotating())recommendationIndex=0;
+  if(visible){
+    updateHomeWeather();
+    campaignBand.dataset.edit=homeEdit;
+    renderCampaignSlide();
+  }
+  scheduleCampaign();
+}
+document.addEventListener('visibilitychange',scheduleCampaign);
+campaignMotion.addEventListener('change',scheduleCampaign);
+for(const [image] of recommendationSlides.slice(1))new Image().src='assets/home-'+image+'.jpg';
 let effectTimer;
 function playSeasonEffect(edit) {
   const layer=$('seasonEffect');
@@ -253,6 +293,7 @@ function updatePageTone() {
 function showHomeEdit(edit) {
   const changed=edit!==homeEdit;
   homeEdit=edit;$('catalogSearch').value='';
+  if(edit==='ranking')rankingCategory='all';
   $('catalogSort').value='default';
   renderCampaign();renderQuickCategories();renderCatalog();
   updatePageTone();
@@ -260,8 +301,26 @@ function showHomeEdit(edit) {
   if(edit==='ranking')refreshRanking();
 }
 function moveCampaign(direction) {
-  const current=slideKeys.indexOf(homeEdit);
-  showHomeEdit(slideKeys[(current+direction+slideKeys.length)%slideKeys.length]);
+  if(!campaignIsRotating())return;
+  clearCampaignTransition();
+  const outgoing=campaignMotion.matches ? null : campaignFrame.cloneNode(true);
+  if(outgoing){
+    outgoing.removeAttribute('id');
+    for(const node of outgoing.querySelectorAll('[id]'))node.removeAttribute('id');
+    outgoing.inert=true;
+    outgoing.setAttribute('aria-hidden','true');
+    outgoing.dataset.outgoing='';
+    campaignFrame.before(outgoing);
+  }
+  const count=recommendationSlides.length;
+  recommendationIndex=(recommendationIndex+direction+count)%count;
+  renderCampaignSlide();
+  if(outgoing){
+    const motion={duration:430,easing:'cubic-bezier(.25,.68,.35,1)'};
+    outgoing.animate({transform:['translateX(0)','translateX('+(-direction*100)+'%)']},motion).onfinish=()=>outgoing.remove();
+    campaignFrame.animate({transform:['translateX('+(direction*100)+'%)','translateX(0)']},motion);
+  }
+  scheduleCampaign();
 }
 $('campaignPrev').onclick=()=>moveCampaign(-1);
 $('campaignNext').onclick=$('campaignPosition').onclick=()=>moveCampaign(1);
@@ -269,7 +328,7 @@ $('campaign').addEventListener('click',event=>{
   if(!event.target.closest('a,button'))moveCampaign(1);
 });
 $('campaign').addEventListener('keydown',event=>{
-  if(['ArrowLeft','ArrowRight'].includes(event.key)){
+  if(campaignIsRotating() && ['ArrowLeft','ArrowRight'].includes(event.key)){
     event.preventDefault();
     moveCampaign(event.key==='ArrowRight'?1:-1);
   }
@@ -332,9 +391,13 @@ function renderCatalog() {
   const home=page==='home';
   const byTemperature=home && homeEdit==='all';
   const ranking=home && homeEdit==='ranking';
-  const ranked=ranking?[...catalogItems].sort((a,b)=>rankCount(b.id)-rankCount(a.id) || a.id.localeCompare(b.id)).slice(0,100):null;
+  const ranked=ranking ? catalogItems
+    .filter(item=>rankingCategory==='all' || item.category===rankingCategory)
+    .sort((a,b)=>rankCount(b.id)-rankCount(a.id) || a.id.localeCompare(b.id))
+    .slice(0,100) : null;
   const positions=ranking?new Map(ranked.map((item,index)=>[item.id,index+1])):null;
   $('catalogSort').parentElement.hidden=ranking;
+  $('resetRankingCategory').hidden=!ranking || rankingCategory==='all';
   $('catalogTemperature').hidden=!byTemperature;
   const temp=conditions(today).temp,target=temp<=8?3:temp<=20?2:1;
   const currentSeason=season(today);
@@ -353,7 +416,7 @@ function renderCatalog() {
   if(order==='default' && byTemperature)matching.sort((a,b)=>temperatureScore(b,target,currentSeason)-temperatureScore(a,target,currentSeason));
   if(!ranking && order==='name') matching.sort((a,b)=>a.name.localeCompare(b.name,'ko'));
   if(!ranking && order==='new') matching.sort((a,b)=>Number(b.id.startsWith('select-'))-Number(a.id.startsWith('select-')));
-  $('catalogTitle').textContent=home ? homeEdit==='all'?'Today':ranking?'즐겨찾기 랭킹':edits[homeEdit]+' 추천 상품' : subtype?.[0] || (catalogFilter==='all'?'전체 상품':categories[catalogFilter]);
+  $('catalogTitle').textContent=home ? homeEdit==='all'?'Today':ranking?(rankingCategory==='all'?'즐겨찾기 랭킹':categories[rankingCategory]+' 즐겨찾기 랭킹'):edits[homeEdit]+' 추천 상품' : subtype?.[0] || (catalogFilter==='all'?'전체 상품':categories[catalogFilter]);
   if(!home && seasonal) $('catalogTitle').textContent=edits[shopSeason]+' · '+$('catalogTitle').textContent;
   $('catalogEyebrow').hidden=!home;
   $('catalogCount').textContent=ranking?'상위 '+matching.length+'개 · 초기 추천수 + 로그인 즐겨찾기 집계'+(rankingSnapshot.day?' · '+rankingSnapshot.day+' 기준':''):'전체 '+matching.length+'개';
@@ -371,6 +434,10 @@ function renderCatalog() {
     $('catalogGrid').append(empty);
   }
   for(const entry of $('catalogCategories').children)entry.setAttribute('aria-pressed',entry.dataset.category===catalogFilter);
+  for(const entry of $('quickCategories').children) {
+    if(ranking)entry.setAttribute('aria-pressed',entry.dataset.category===rankingCategory);
+    else entry.removeAttribute('aria-pressed');
+  }
   for(const entry of $('homeSections').children){
     const active=entry.dataset.edit===homeEdit;
     entry.classList.toggle('active',active);entry.setAttribute('aria-pressed',active);
@@ -405,9 +472,19 @@ const quickCovers={
 };
 const productsById=new Map(catalogItems.map(item=>[item.id,item]));
 for(const [index,[key,label]] of Object.entries(categories).entries()){
-  const button=imageTile(thumbnail(productsById.get(quickCovers.all[index])),label,()=>selectShopCategory(key));
+  const button=imageTile(thumbnail(productsById.get(quickCovers.all[index])),label,()=>{
+    if(page==='home' && homeEdit==='ranking')selectRankingCategory(key);
+    else selectShopCategory(key);
+  });
+  button.dataset.category=key;
   $('quickCategories').append(button);
 }
+function selectRankingCategory(category) {
+  rankingCategory=category;
+  $('catalogSearch').value='';
+  renderCatalog();
+}
+$('resetRankingCategory').onclick=()=>selectRankingCategory('all');
 function renderQuickCategories() {
   const edit=page==='home'?homeEdit:shopSeason;
   for(const [index,button] of [...$('quickCategories').children].entries()){
@@ -553,4 +630,11 @@ window.ondoSelectStudioModel=id=>{
 renderCatalog();renderWardrobe();refresh();
 setPage(location.hash.slice(1) || 'home');
 
+$('homeLogo').addEventListener('click',event=>{
+  if(event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
+  event.preventDefault();
+  history.replaceState(history.state,'',event.currentTarget.href);
+  window.scrollTo(0,0);
+  location.reload();
+});
 $('headerWeather').addEventListener('click',()=>setPage('home'));
