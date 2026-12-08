@@ -14,6 +14,18 @@ const catalogSeries = [
   ['hat','carry','sky blue baseball cap']
 ];
 const palette=[['rose gold','#b88c77'],['burgundy','#733942'],['wine','#773d47'],['sky blue','#749aba'],['navy','#303b55'],['blue','#4a6a8a'],['silver','#afb1b4'],['chrome','#b4b5bb'],['black','#25262a'],['charcoal','#43444a'],['gray','#82848a'],['white','#ececed'],['ivory','#e6e0d0'],['cream','#ded3bc'],['ecru','#ddd1b3'],['oatmeal','#c7b49a'],['forest','#37483b'],['olive','#677058'],['green','#436749'],['moss','#617050'],['gold','#b1975d'],['orange','#c16736'],['red','#a63a40'],['lilac','#9484b0'],['chocolate','#51392f'],['brown','#6f5241'],['sand','#b39a77'],['beige','#c2ad92'],['tan','#a3866a'],['taupe','#89796c'],['amber','#976a4e']];
+const extraTones = [
+  ['champagne','#d4b785'],['camel','#aa8061'],['sage','#839071'],
+  ['plum','#4d384b'],['lavender','#a9a1bf'],['cobalt','#3a58a1'],
+  ['midnight','#25293b'],['gunmetal','#45474c'],['steel','#9ea2a6'],
+  ['tortoiseshell','#664937'],
+];
+const colorWords = new RegExp('\\b(' + [...palette,...extraTones].map(([word])=>word).join('|') + ')\\b','i');
+const colorValues = new Map([...palette,...extraTones]);
+function catalogColor(name) {
+  const match = name.match(colorWords);
+  return match ? colorValues.get(match[1].toLowerCase()) : '#66676b';
+}
 const retailExpansion = [[["outer","Black cropped puffer|Olive padded parka|Heather gray varsity jacket|Midnight nylon track jacket|Sand shearling coat"],["top","Black waffle henley|Ivory rugby knit|Sage brushed cardigan"],["bottom","Black straight denim|Charcoal tapered cargo|Light blue carpenter jeans|Warm ivory tailored trousers|Forest nylon trousers|Brown plaid slacks"],["shoes","Olive suede trail shoe|Cream and cobalt retro runner"]],[["hat","Charcoal corduroy cap|Orange knit beanie|Camel wool cap|White nylon cap|Burgundy bucket hat|Black fisherman beanie|Ivory fleece trapper hat|Brown workwear cap|Gray earflap cap"],["bag","Charcoal canvas tote|Black leather briefcase|Dusty blue sling|Plum canvas duffel|Tan leather satchel"],["watch","Steel watch with cream face|Black chronograph with orange details"]],[["watch","Silver mesh watch and burgundy dial|Green digital sports watch|Cobalt chronograph|Tortoise brown analog watch|Cream face on tan leather strap|Charcoal square digital watch|Steel rectangular dress watch|Gunmetal military watch"],["jewelry","Gold twisted hoop earrings|Silver heart pendant|Pearl drop earrings|Black beaded bracelet|Silver signet ring|Gold interlinked bracelet|Silver rope chain|White pearl bracelet"]],[["jewelry","Double silver band ring"],["glasses","Matte olive aviator sunglasses|Translucent lavender round glasses|Gold wire rim round glasses|Sky blue acetate sunglasses|Dark plum cat-eye sunglasses|Silver pilot eyeglasses|Opaque white sport sunglasses|Chocolate square sunglasses|Gray rimless eyeglasses|Midnight navy browline glasses|Honey amber round glasses|Clear blue rectangular glasses|Olive transparent reading glasses|Chrome octagonal glasses|Ivory oversized sunglasses"]]];
 for(const [index,groups] of retailExpansion.entries()) {
   for(const [category,names] of groups) catalogSeries.push([category,'select-'+(index+1),names]);
@@ -24,7 +36,7 @@ const extraProducts = catalogSeries.flatMap(([category,series,names]) => names.s
   catalogOffsets[series]=index;
   const id=series+'-'+String(index).padStart(2,'0');
   assetPhotos[id]='assets/'+id+'.jpg';
-  return {id,name:name.replace(/^./,letter=>letter.toUpperCase()),category,color:palette.find(([word])=>name.includes(word))?.[1] || '#66676b',warm:category==='outer'?3:2,style:/tailored|oxford|dress|derby|loafer/.test(name)?'formal':/knit|plain|tee/.test(name)?'minimal':'street',photos:[],catalogOnly:true};
+  return {id,name:name.replace(/^./,letter=>letter.toUpperCase()),category,color:catalogColor(name),warm:category==='outer'?3:2,style:/tailored|oxford|dress|derby|loafer/.test(name)?'formal':/knit|plain|tee/.test(name)?'minimal':'street',photos:[],catalogOnly:true};
 }));
 const byCategory=Object.keys(categories).map(category=>[...samples,...extraProducts].filter(item=>item.category===category));
 const catalogItems=[];

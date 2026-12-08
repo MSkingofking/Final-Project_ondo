@@ -27,10 +27,11 @@ npm start
 
 - 기본 모델 4명, 9개 패션 카테고리별 20종(상품 사진 180종), 캠페인과 샘플 결과는 이 시안을 위해 생성한 가상 이미지입니다. 브랜드 사진을 크롤링한 자료는 없습니다.
 
-## STYLE의 3D 룩북
+## STYLE의 3D 코디
 
-- **3D 룩북**은 셔츠, 티셔츠, 팬츠, 스니커즈로 구성한 샘플 코디입니다. 정면·측면·후면 버튼, 드래그, 좌우 방향키로 확인할 수 있습니다. 선택한 상품 조합은 **3D 내 코디**와 **2D 실사**에서 볼 수 있습니다.
-- 샘플 모델은 [Mint의 Korean Man in Casual Clothes](https://mint.gg/free-3d-models/korean-man-in-casual-clothes)를 기반으로 합니다. CC0 공개 모델에 MikkTSpace 탄젠트를 생성해 원단 노멀 맵을 일관되게 렌더링합니다. Three.js r160의 GLTFLoader와 RoomEnvironment를 사용하며, 룩북은 처음 열 때만 모델을 다운로드합니다.
+- **3D 코디**는 반팔과 후디, 숏패딩과 롱코트, 반바지와 긴바지 등 상품 유형에 따라 별도의 의류 메시를 표시합니다. 모자, 가방, 시계, 주얼리, 안경도 등록된 유형에 따라 모델을 교체합니다. 정면·측면·후면 버튼, 드래그, 좌우 방향키로 확인할 수 있습니다.
+- 상품명에 있는 소재와 패턴을 기준으로 원단 결과 광택, 스트라이프, 체크, 패딩의 볼륨을 표현합니다. 같은 유형의 상품은 재단을 공유할 수 있습니다. 상품 사진은 **2D 실사**에서 AI 착장의 참조로 사용합니다.
+- 얼굴은 [Mint의 Korean Man in Casual Clothes](https://mint.gg/free-3d-models/korean-man-in-casual-clothes) CC0 모델을 사용합니다. 몸에 맞춘 의류와 소품은 `studio-wardrobe.js`에서 생성합니다. Three.js r160에서 GLTFLoader로 모델을 불러오고, 소프트박스 조명과 AgX 톤 매핑으로 밝은 원단과 어두운 원단의 계조를 표현합니다. 모델 다운로드에 실패하면 기본 3D 코디가 표시됩니다.
 - 후보 비교에서 [Sam](https://www.innerscene.com/tools/library/3d-parts/hands-behind-back-3d-person-standing-26683679), [Casey](https://www.innerscene.com/tools/library/3d-parts/thoughtful-stance-3d-person-standing-4ac99d5a), [Ellis](https://www.innerscene.com/tools/library/3d-parts/hands-near-pockets-3d-person-resting-4097166e)도 같은 카메라와 조명으로 네 방향에서 확인했습니다. 레이어드 셔츠가 팔에 가려지지 않고 웹 로딩 크기도 작은 Mint 모델을 채택했습니다.
 
 ## AI 착장 연결

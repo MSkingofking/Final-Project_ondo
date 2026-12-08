@@ -691,9 +691,9 @@ function patch(parent,material,points) {
 function tailoredAvatar() {
   const group = new THREE.Group();
   const get = category => look.find(item=>item.category===category);
-  const jacket=get('outer'), shirt=get('top'), pants=get('bottom'), shoe=get('shoes'), hat=get('hat');
-  const shirtColor=shirt?.color || '#ddd3bb', pantColor=pants?.color || '#464740', shoeColor=shoe?.color || '#f0e7d7';
   const stageModel=window.ondoStageModel || model;
+  const jacket=get('outer'), shirt=get('top'), pants=get('bottom'), shoe=get('shoes');
+  const shirtColor=shirt?.color || '#ddd3bb', pantColor=pants?.color || '#464740', shoeColor=shoe?.color || '#f0e7d7';
   const skin=fabric(stageModel.skin,.79), skinShade=fabric(shade(stageModel.skin,.75)), hair=fabric('#302c23');
   const knit=fabric(shirtColor), rib=fabric(shade(shirtColor,.82)), trouser=fabric(pantColor), trouserTrim=fabric(shade(pantColor,.75));
   const leather=fabric(shoeColor,.66), sole=fabric(shoe?.style==='formal'?'#292721':'#ddd7c2');
@@ -763,6 +763,13 @@ function tailoredAvatar() {
   seam(group,skinShade,[[-.056,3.298,.161],[0,3.294,.177],[.056,3.298,.161]],.006);
   rings(group,hair,[[3.724,0,-.018,.003,.003],[3.71,0,-.03,.112,.117],[3.673,0,-.043,.184,.151],[3.597,0,-.039,.216,.176],[3.535,0,-.034,.216,.179]]);
   rings(group,hair,[[3.56,0,-.035,.215,.179],[3.42,0,-.043,.209,.165],[3.328,0,-.061,.171,.147]],40,1.18,Math.PI*2-1.18);
+  dressAccessories(group);
+  group.scale.set(stageModel.fit,stageModel.height/175,stageModel.fit);
+  return group;
+}
+function dressAccessories(group) {
+  const get = category => look.find(item=>item.category===category);
+  const hat=get('hat');
   if(hat) {
     const cap=fabric(hat.color);
     rings(group,cap,[[3.785,0,-.027,.01,.01],[3.766,0,-.027,.114,.12],[3.707,0,-.025,.192,.172],[3.636,0,-.023,.228,.201],[3.564,0,-.023,.23,.202]]);
@@ -810,73 +817,80 @@ function tailoredAvatar() {
     }
     seam(group,frame,[[-.029,3.46,.197],[0,3.47,.211],[.029,3.46,.197]],.012);
   }
-  group.scale.set(stageModel.fit,stageModel.height/175,stageModel.fit);
-  return group;
 }
 function disposeGroup(group) {
   const materials=new Set();
   group.traverse(mesh=>{if(mesh.isMesh){mesh.geometry.dispose();materials.add(mesh.material);}});
   for(const material of materials) material.dispose();
 }
-let studioMode='photo', lookbookAsset, lookbookLoading;
+let studioIn3D=false, studioAvatar, studioLoading, studioAccessories;
 let stageFill, stageKey, stageRim;
 const studioStatus=$('studio3DStatus');
 
 function removeStageBody() {
   if (!body) return;
   scene.remove(body);
-  if (body!==lookbookAsset?.group) disposeGroup(body);
+  if (body!==studioAvatar?.group) disposeGroup(body);
   body=null;
 }
 
-function applyStageLighting(isLookbook) {
-  scene.environment=isLookbook ? lookbookAsset?.environment.texture || null : null;
-  renderer.toneMappingExposure=isLookbook ? 1.02 : 1.24;
-  stageFill.intensity=isLookbook ? .54 : 2.25;
-  stageKey.intensity=isLookbook ? 1.5 : 2.35;
-  stageRim.intensity=isLookbook ? .26 : 1.65;
+function applyStageLighting(hasAvatar) {
+  scene.environment=hasAvatar ? studioAvatar.environment.texture : null;
+  renderer.toneMapping=hasAvatar ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=hasAvatar ? 1.12 : 1.24;
+  stageFill.color.set(hasAvatar ? '#e8ebee' : '#fff5e5');
+  stageFill.groundColor.set(hasAvatar ? '#746b65' : '#767e66');
+  stageFill.intensity=hasAvatar ? .31 : 2.25;
+  stageKey.color.set(hasAvatar ? '#fff5e9' : '#fff2da');
+  stageKey.position.set(...(hasAvatar ? [-4,5,3] : [-3.6,6,4.2]));
+  stageKey.intensity=hasAvatar ? 1.29 : 2.35;
+  stageKey.castShadow=!hasAvatar;
+  stageRim.color.set(hasAvatar ? '#edf3ff' : '#eff2dc');
+  stageRim.intensity=hasAvatar ? .27 : 1.65;
 }
 
-async function showLookbook() {
-  if (lookbookAsset || !renderer) return;
-  studioStatus.textContent='3D 룩북을 불러오는 중…';
-  if (lookbookLoading) return;
-  const loading=import('./assets/lookbook-stage.js').then(({loadLookbook})=>loadLookbook(renderer));
-  lookbookLoading=loading;
+async function prepareStudioAvatar() {
+  if (studioAvatar || !renderer) return;
+  studioStatus.textContent='3D 코디를 불러오는 중…';
+  if (studioLoading) return;
+  studioLoading=true;
   try {
-    lookbookAsset=await loading;
-    if (studioMode==='lookbook') drawLook();
+    const {loadStudioAvatar}=await import('./assets/studio-3d.js');
+    studioAvatar=await loadStudioAvatar(renderer);
+    if (studioIn3D) {
+      studioStatus.textContent='';
+      drawLook();
+    }
   } catch {
-    if (studioMode==='lookbook') studioStatus.textContent='3D 룩북을 불러오지 못했습니다. 다시 선택해 주세요.';
+    if (studioIn3D) studioStatus.textContent='기본 3D 코디를 표시합니다. 3D 코디를 다시 누르면 재시도합니다.';
   } finally {
-    lookbookLoading=null;
+    studioLoading=false;
   }
 }
 
 function drawLook() {
-  if (!renderer || studioMode==='photo') return;
-  const isLookbook=studioMode==='lookbook';
-  if (!isLookbook || (body && body!==lookbookAsset?.group)) removeStageBody();
-  applyStageLighting(isLookbook);
-  if (isLookbook) {
-    body=lookbookAsset?.group || null;
-    if (body) studioStatus.textContent='룩북 샘플 착장';
+  if (!renderer || !studioIn3D) return;
+  const stageModel=window.ondoStageModel || model;
+  removeStageBody();
+  applyStageLighting(Boolean(studioAvatar));
+  if (studioAvatar) {
+    body=studioAvatar.group;
+    body.scale.set(stageModel.fit,stageModel.height/175,stageModel.fit);
+    studioAccessories=studioAvatar.dress(look);
   } else {
     body=tailoredAvatar();
   }
-  if (body) {
-    body.rotation.y=rotation;
-    if (body.parent!==scene) scene.add(body);
-  }
+  body.rotation.y=rotation;
+  scene.add(body);
   fitCamera();
 }
 function fitCamera() {
   if (!viewport.clientWidth || !viewport.clientHeight) return;
   const aspect = viewport.clientWidth/Math.max(viewport.clientHeight,1);
   const stageModel = window.ondoStageModel || model;
-  const isLookbook=studioMode==='lookbook';
-  const center=isLookbook ? 1.87 : 1.87*stageModel.height/175;
-  const height=isLookbook ? Math.max(aspect<1 ? 5.5 : 4.48,2.07/aspect) : Math.max(4.58*stageModel.height/175,2.44/aspect);
+  const scale=stageModel.height/175;
+  const center=1.87*scale;
+  const height=Math.max((aspect<1 ? 5.5 : 4.62)*scale,2.44/aspect);
   camera.left=-height*aspect/2;camera.right=height*aspect/2;
   camera.top=height/2;camera.bottom=-height/2;
   camera.position.set(0,center+.50,8);camera.lookAt(0,center,0);
@@ -1022,17 +1036,15 @@ tryOnGenerate.onclick=async()=>{
   }
 };
 
-function setStudioView(mode){
-  studioMode=mode;
-  const is3D=mode!=='photo';
+function setStudioView(is3D){
+  studioIn3D=is3D;
   $('modelPreview').hidden=is3D;
   viewport.hidden=!is3D;
   $('stageAngleControls').hidden=!is3D;
   $('rotate').hidden=!is3D;
-  $('viewPhoto').setAttribute('aria-pressed',mode==='photo');
-  $('view3D').setAttribute('aria-pressed',mode==='lookbook');
-  $('viewOutfit3D').setAttribute('aria-pressed',mode==='outfit');
-  $('stage').dataset.studioMode=mode;
+  $('viewPhoto').setAttribute('aria-pressed',!is3D);
+  $('view3D').setAttribute('aria-pressed',is3D);
+  $('stage').dataset.studioMode=is3D?'outfit':'photo';
   toggleRotation(false);
   studioStatus.textContent='';
   if (!is3D) return;
@@ -1041,11 +1053,10 @@ function setStudioView(mode){
   if (!renderer) return;
   viewport.focus({preventScroll:true});
   drawLook();
-  if (mode==='lookbook') showLookbook();
+  prepareStudioAvatar();
 }
-$('viewPhoto').onclick=()=>setStudioView('photo');
-$('view3D').onclick=()=>setStudioView('lookbook');
-$('viewOutfit3D').onclick=()=>setStudioView('outfit');
+$('viewPhoto').onclick=()=>setStudioView(false);
+$('view3D').onclick=()=>setStudioView(true);
 updateProfile();renderWardrobe();refresh();
 wardrobeDB().then(records=>{
   const known=new Set(items.map(item=>item.id));

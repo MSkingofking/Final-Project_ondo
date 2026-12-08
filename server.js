@@ -100,9 +100,9 @@ const server = http.createServer(async (req,res)=>{
   }
   if (req.method === 'GET' && url.pathname === '/api/status') return json(res,200,{configured});
   if (req.method === 'POST' && url.pathname === '/api/try-on') return generate(req,res);
-  const lookbook = /^\/assets\/lookbook-(?:stage\.js|addons\.js|casual\.glb)$/.test(url.pathname)
+  const studioAsset = /^\/assets\/studio-(?:3d\.js|gltf\.js|model\.glb|wardrobe\.js)$/.test(url.pathname)
     ? 'sites/ondo-wardrobe/public'+url.pathname : '';
-  const route = staticFiles.get(url.pathname) || lookbook || (/^\/assets\/[a-z0-9-]+\.(?:jpg|png)$/.test(url.pathname) ? url.pathname.slice(1) : '');
+  const route = staticFiles.get(url.pathname) || studioAsset || (/^\/assets\/[a-z0-9-]+\.(?:jpg|png)$/.test(url.pathname) ? url.pathname.slice(1) : '');
   if (!route || !['GET','HEAD'].includes(req.method)) return json(res,404,{error:'페이지를 찾을 수 없습니다.'});
   try {
     const file = path.join(__dirname,route);
