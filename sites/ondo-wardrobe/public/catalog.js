@@ -109,7 +109,17 @@ const models = [
   {id:'ian',name:'이안',image:'assets/model-ian.jpg',height:179,fit:.95,skin:'#b88065'}
 ];
 window.ondoModels=models;
-let studioModel='default';
+function createdModelEntry(profile){return {...profile,id:'custom',image:modelDraftImage(profile)};}
+if(model.created)models.push(createdModelEntry(model));
+let studioModel=model.created?'custom':'default';
+if(model.created)window.ondoStageModel=models.at(-1);
+window.ondoUseCreatedModel=profile=>{
+  const entry=createdModelEntry(profile);
+  const index=models.findIndex(item=>item.id==='custom');
+  if(index===-1)models.push(entry);else models[index]=entry;
+  studioModel='custom';window.ondoStageModel=entry;
+  renderModels();setStudioView(false);drawLook();updateSave();
+};
 let catalogFilter='all', subtype=null, shopSeason='all', page='home';
 let homeEdit='all', drawerCategory='outer', rankingCategory='all';
 const pages=['home','browse','studio','closet'];
@@ -602,22 +612,22 @@ function favoriteCard(item,kind){
 window.ondoFavoriteCard=favoriteCard;
 function catalogDetailActions(item){
   if(initialCounts.has(item.id))$('detailBody').querySelector('.detail-meta').append(' · ',recommendationCount(item));
-  $('detailBody').append(favoriteButton(item,true));
+  const styleAround=document.createElement('button');
+  styleAround.type='button';styleAround.className='outline';styleAround.textContent='이 상품 중심으로 코디';
+  styleAround.onclick=()=>{
+    clearAppliedLook();
+    pinned.set(item.category,item);
+    cycle=0;
+    $('detailDialog').close();
+    updateLook();
+    setPage('studio');
+    $('lookNote').textContent=item.name+' 중심 · '+$('lookNote').textContent;
+  };
+  $('detailBody').append(styleAround,favoriteButton(item,true));
 }
 function renderModels() {
   syncTryOn();
   renderTryOnPhoto();
-  $('selectedModels').replaceChildren(...models.map(entry=>{
-    const button=document.createElement('button');button.type='button';button.setAttribute('aria-pressed',entry.id===studioModel);
-    const image=new Image();image.src=entry.image;image.alt='';
-    const name=document.createElement('span');name.textContent=entry.name;
-    button.append(image,name);
-    button.onclick=()=>{
-      window.ondoSelectStudioModel(entry.id);
-      $('selectedModels').querySelector('[aria-pressed="true"]').focus();
-    };
-    return button;
-  }));
 }
 window.ondoSelectedModel=()=>studioModel;
 window.ondoSelectStudioModel=id=>{
