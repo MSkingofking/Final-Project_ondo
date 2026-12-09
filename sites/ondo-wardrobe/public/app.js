@@ -665,7 +665,7 @@ const modelTones=['#f1c8ae','#ddb194','#bc8667','#986348','#744737','#492f2a'];
 let modelDraft;
 function modelDraftValues(){
   const fields=modelForm.elements;
-  return {name:fields.name.value.trim()||'내 모델',height:Number(fields.height.value),weight:Number(fields.weight.value),fit:Number(fields.fit.value),skin:fields.skin.value};
+  return {name:fields.name.value.trim()||'내 모델',gender:fields.gender.value,height:Number(fields.height.value),weight:Number(fields.weight.value),fit:Number(fields.fit.value),skin:fields.skin.value};
 }
 function updateTonePalette(){
   for(const button of $('modelPalette').children)button.setAttribute('aria-pressed',button.dataset.tone===modelForm.elements.skin.value.toLowerCase());
@@ -681,11 +681,12 @@ for(const [index,tone] of modelTones.entries()){
   $('modelPalette').append(button);
 }
 function displayModelDraft(profile){
-  $('draftModelPhoto').src=modelDraftImage(profile);
-  $('draftModelSpecs').textContent=profile.height+'cm · '+profile.weight+'kg';
+  $('draftModelPhoto').src=profile.gender==='female'?roomPhotoForModel(profile):modelDraftImage(profile);
+  $('draftModelPhoto').style.setProperty('--draft-model-scale',profile.gender==='female'?String(Math.max(.78,Math.min(1,profile.height/190))):'1');
+  $('draftModelSpecs').textContent=(profile.gender==='female'?'여성':'남성')+' · '+profile.height+'cm · '+profile.weight+'kg';
 }
 $('modelOpen').onclick=()=>{
-  const defaults={name:'내 모델',height:175,weight:70,fit:1,skin:modelTones[2]};
+  const defaults={name:'내 모델',gender:'male',height:175,weight:70,fit:1,skin:modelTones[2]};
   for(const name of Object.keys(defaults))modelForm.elements[name].value=model[name] ?? defaults[name];
   updateTonePalette();displayModelDraft(modelDraftValues());
   modelDraft=null;$('useCreatedModel').disabled=true;$('modelCreatorStatus').textContent='';
@@ -1152,7 +1153,8 @@ function syncTryOn(){
   }
   const selected=selectedTryOnProducts();
   tryOnGenerate.disabled=!selected.length || tryOnBusy;
-  const key=JSON.stringify([window.ondoSelectedModel?.(),selected.map(item=>item.id)]);
+  const selectedModel=window.ondoModels?.find(model=>model.id===window.ondoSelectedModel?.());
+  const key=JSON.stringify([selectedModel,selected.map(item=>item.id)]);
   if(key===tryOnInputKey)return;
   tryOnInputKey=key;
   tryOnRevision++;
@@ -1163,6 +1165,7 @@ function syncTryOn(){
 }
 
 function roomPhotoForModel(profile){
+  if(profile.gender==='female')return 'assets/studio-room-model-female.webp';
   const tone=profile.skin || '#bc8667';
   const rgb=Number.parseInt(tone.slice(1),16);
   const lightness=(rgb>>16)*.299+((rgb>>8)&255)*.587+(rgb&255)*.114;
@@ -1174,7 +1177,7 @@ function renderTryOnPhoto(){
   if(!selected)return;
   const photo=$('studioModelPhoto');
   $('modelPreview').dataset.model=selected.id;
-  const roomPortrait=$('stage').dataset.place==='room' && !tryOnResult && ['default','custom'].includes(selected.id);
+  const roomPortrait=!tryOnResult && (selected.gender==='female' || ($('stage').dataset.place==='room' && ['default','custom'].includes(selected.id)));
   $('modelPreview').classList.toggle('room-portrait',roomPortrait);
   const frame=$('modelPreview');
   const updateResultLayout=()=>{

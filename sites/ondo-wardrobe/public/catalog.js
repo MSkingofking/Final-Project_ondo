@@ -109,7 +109,7 @@ const models = [
   {id:'ian',name:'이안',image:'assets/model-ian.jpg',height:179,fit:.95,skin:'#b88065'}
 ];
 window.ondoModels=models;
-function createdModelEntry(profile){return {...profile,id:'custom',image:modelDraftImage(profile)};}
+function createdModelEntry(profile){return {...profile,id:'custom',image:profile.gender==='female'?roomPhotoForModel(profile):modelDraftImage(profile)};}
 if(model.created)models.push(createdModelEntry(model));
 let studioModel=model.created?'custom':'default';
 if(model.created)window.ondoStageModel=models.at(-1);

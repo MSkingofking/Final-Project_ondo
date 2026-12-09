@@ -51,7 +51,7 @@ async function outfits(request,db,owner){
       await db.prepare("DELETE FROM outfits WHERE owner=? AND outfit_key=?").bind(owner,key).run();
     }else{
       const name=typeof entry?.name==="string"?entry.name.trim():"";
-      if(!name || name.length>60 || !["default","mira","noah","ian"].includes(entry.modelId) ||
+      if(!name || name.length>60 || !["default","mira","noah","ian","custom"].includes(entry.modelId) ||
          !Array.isArray(entry.ids) || !entry.ids.length || entry.ids.length>9 ||
          entry.ids.some(id=>typeof id!=="string" || !productId.test(id)) || new Set(entry.ids).size!==entry.ids.length)
         return error("코디 이름과 상품 정보를 확인해 주세요.",400);

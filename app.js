@@ -654,7 +654,7 @@ const modelTones=['#f1c8ae','#ddb194','#bc8667','#986348','#744737','#492f2a'];
 let modelDraft;
 function modelDraftValues(){
   const fields=modelForm.elements;
-  return {name:fields.name.value.trim()||'내 모델',height:Number(fields.height.value),weight:Number(fields.weight.value),fit:Number(fields.fit.value),skin:fields.skin.value};
+  return {name:fields.name.value.trim()||'내 모델',gender:fields.gender.value,height:Number(fields.height.value),weight:Number(fields.weight.value),fit:Number(fields.fit.value),skin:fields.skin.value};
 }
 function updateTonePalette(){
   for(const button of $('modelPalette').children)button.setAttribute('aria-pressed',button.dataset.tone===modelForm.elements.skin.value.toLowerCase());
@@ -670,11 +670,12 @@ for(const [index,tone] of modelTones.entries()){
   $('modelPalette').append(button);
 }
 function displayModelDraft(profile){
-  $('draftModelPhoto').src=modelDraftImage(profile);
-  $('draftModelSpecs').textContent=profile.height+'cm · '+profile.weight+'kg';
+  $('draftModelPhoto').src=profile.gender==='female'?roomPhotoForModel(profile):modelDraftImage(profile);
+  $('draftModelPhoto').style.setProperty('--draft-model-scale',profile.gender==='female'?String(Math.max(.78,Math.min(1,profile.height/190))):'1');
+  $('draftModelSpecs').textContent=(profile.gender==='female'?'여성':'남성')+' · '+profile.height+'cm · '+profile.weight+'kg';
 }
 $('modelOpen').onclick=()=>{
-  const defaults={name:'내 모델',height:175,weight:70,fit:1,skin:modelTones[2]};
+  const defaults={name:'내 모델',gender:'male',height:175,weight:70,fit:1,skin:modelTones[2]};
   for(const name of Object.keys(defaults))modelForm.elements[name].value=model[name] ?? defaults[name];
   updateTonePalette();displayModelDraft(modelDraftValues());
   modelDraft=null;$('useCreatedModel').disabled=true;$('modelCreatorStatus').textContent='';
@@ -1120,7 +1121,8 @@ function syncTryOn(){
   tryOnGarment.disabled=!garments.length;
   const garment=garments.find(item=>item.id===tryOnGarment.value);
   tryOnGenerate.disabled=!canGenerateTryOn(garment) || tryOnBusy;
-  const key=JSON.stringify([window.ondoSelectedModel?.(),tryOnGarment.value]);
+  const selectedModel=window.ondoModels?.find(model=>model.id===window.ondoSelectedModel?.());
+  const key=JSON.stringify([selectedModel,tryOnGarment.value]);
   if(key===tryOnInputKey)return;
   tryOnInputKey=key;
   tryOnResult=null;
@@ -1129,6 +1131,7 @@ function syncTryOn(){
 }
 
 function roomPhotoForModel(profile){
+  if(profile.gender==='female')return 'assets/studio-room-model-female.webp';
   const tone=profile.skin || '#bc8667';
   const rgb=Number.parseInt(tone.slice(1),16);
   const lightness=(rgb>>16)*.299+((rgb>>8)&255)*.587+(rgb&255)*.114;
@@ -1191,7 +1194,7 @@ function renderTryOnPhoto(){
   if(!selected)return;
   const photo=$('studioModelPhoto');
   $('modelPreview').dataset.model=selected.id;
-  const roomPortrait=$('stage').dataset.place==='room' && !tryOnResult && ['default','custom'].includes(selected.id);
+  const roomPortrait=!tryOnResult && (selected.gender==='female' || ($('stage').dataset.place==='room' && ['default','custom'].includes(selected.id)));
   $('modelPreview').classList.toggle('room-portrait',roomPortrait);
   $('modelPreview').classList.toggle('try-on-cutout',Boolean(tryOnResult?.startsWith('data:image/webp') || tryOnResult?.startsWith('/api/outfits/image')));
   const custom=selected.id==='custom';
@@ -1233,7 +1236,7 @@ tryOnGenerate.onclick=async()=>{
     if(!statusResponse.ok)throw Error('착장 서버 연결을 확인해 주세요.');
     const {configured}=await statusResponse.json();
     if(!configured)throw Error('AI 착장을 사용하려면 Google Cloud 프로젝트와 인증을 연결해 주세요.');
-    const [person,product]=await Promise.all([tryOnImage(model.image),tryOnImage(thumbnail(garment))]);
+    const [person,product]=await Promise.all([tryOnImage(model.gender==='female'?roomPhotoForModel(model):model.image),tryOnImage(thumbnail(garment))]);
     if(inputKey!==tryOnInputKey)return;
     const response=await fetch('/api/try-on',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({person,product}),

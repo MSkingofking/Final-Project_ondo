@@ -34,7 +34,7 @@ async function readChange(req){
   if(typeof key!=='string' || !/^[a-zA-Z0-9|,-]{1,600}$/.test(key))throw Error('Invalid outfit key');
   if(entry===null)return {key,entry};
   const name=typeof entry?.name==='string'?entry.name.trim():'';
-  if(!name || name.length>60 || !['default','mira','noah','ian'].includes(entry.modelId) ||
+  if(!name || name.length>60 || !['default','mira','noah','ian','custom'].includes(entry.modelId) ||
      !Array.isArray(entry.ids) || !entry.ids.length || entry.ids.length>9 ||
      entry.ids.some(id=>typeof id!=='string' || !/^[a-z0-9-]{1,70}$/.test(id)) ||
      new Set(entry.ids).size!==entry.ids.length)throw Error('Invalid outfit');
