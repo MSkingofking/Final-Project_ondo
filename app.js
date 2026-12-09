@@ -1110,7 +1110,7 @@ function init3D() {
 const tryOnGarment=$('tryOnGarment');
 const tryOnGenerate=$('tryOnGenerate');
 const tryOnStatus=$('tryOnStatus');
-let tryOnInputKey, tryOnResult, tryOnBusy=false, showComparison=false;
+let tryOnInputKey, tryOnResult, tryOnBusy=false;
 
 const canGenerateTryOn=item=>Boolean(item && ['outer','top','bottom'].includes(item.category));
 
@@ -1127,7 +1127,6 @@ function syncTryOn(){
   if(key===tryOnInputKey)return;
   tryOnInputKey=key;
   tryOnResult=null;
-  showComparison=false;
   tryOnStatus.textContent=!garment?'코디에 상품을 추가해 주세요.':canGenerateTryOn(garment)?'':'AI 착장 생성은 상의·하의·아우터를 지원해요.';
   renderTryOnPhoto();
 }
@@ -1138,30 +1137,75 @@ function roomPhotoForModel(profile){
   const lightness=(rgb>>16)*.299+((rgb>>8)&255)*.587+(rgb&255)*.114;
   return 'assets/studio-room-model-'+(lightness<110?'deep':lightness<174?'medium':'light')+'.png';
 }
+async function cutOutTryOnModel(source){
+  const image=new Image();
+  image.src=source;
+  await image.decode();
+  const scale=Math.min(1,768/Math.max(image.naturalWidth,image.naturalHeight));
+  const canvas=document.createElement('canvas');
+  const width=canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  const height=canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  const context=canvas.getContext('2d',{willReadFrequently:true});
+  context.drawImage(image,0,0,width,height);
+  const pixels=context.getImageData(0,0,width,height);
+  const rgba=pixels.data;
+  const seen=new Uint8Array(width*height);
+  const queue=new Int32Array(seen.length);
+  let head=0,tail=0;
+  function visit(index){
+    if(seen[index])return;
+    seen[index]=1;
+    const i=index*4;
+    const low=Math.min(rgba[i],rgba[i+1],rgba[i+2]);
+    const high=Math.max(rgba[i],rgba[i+1],rgba[i+2]);
+    if(rgba[i+3]>0 && (low<231 || high-low>18))return;
+    queue[tail++]=index;
+    rgba[i+3]=0;
+  }
+  for(let x=0;x<width;x++){visit(x);visit((height-1)*width+x);}
+  for(let y=0;y<height;y++){visit(y*width);visit(y*width+width-1);}
+  while(head<tail){
+    const index=queue[head++];
+    const x=index%width;
+    if(x>0)visit(index-1);
+    if(x<width-1)visit(index+1);
+    if(index>=width)visit(index-width);
+    if(index<seen.length-width)visit(index+width);
+  }
+  let left=width,top=height,right=-1,bottom=-1;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    if(rgba[(y*width+x)*4+3]===0)continue;
+    left=Math.min(left,x);right=Math.max(right,x);
+    top=Math.min(top,y);bottom=Math.max(bottom,y);
+  }
+  // Keep the original response if a usable silhouette cannot be isolated.
+  if(right<=left || bottom<=top || tail<seen.length*.08)return source;
+  context.putImageData(pixels,0,0);
+  const cropped=document.createElement('canvas');
+  cropped.width=right-left+1;
+  cropped.height=bottom-top+1;
+  cropped.getContext('2d').drawImage(canvas,left,top,cropped.width,cropped.height,0,0,cropped.width,cropped.height);
+  return cropped.toDataURL('image/webp',.9);
+}
+
 function renderTryOnPhoto(){
   const modelId=window.ondoSelectedModel?.();
   const selected=window.ondoModels?.find(entry=>entry.id===modelId);
   if(!selected)return;
   const photo=$('studioModelPhoto');
   $('modelPreview').dataset.model=selected.id;
-  const sample=selected.id==='default'?'assets/sample-look.jpg':'';
-  const comparison=tryOnResult || sample;
-  const comparing=showComparison && Boolean(comparison);
-  const roomPortrait=$('stage').dataset.place==='room' && !comparing && ['default','custom'].includes(selected.id);
+  const roomPortrait=$('stage').dataset.place==='room' && !tryOnResult && ['default','custom'].includes(selected.id);
   $('modelPreview').classList.toggle('room-portrait',roomPortrait);
+  $('modelPreview').classList.toggle('try-on-cutout',Boolean(tryOnResult?.startsWith('data:image/webp') || tryOnResult?.startsWith('/api/outfits/image')));
   const custom=selected.id==='custom';
   const portrait=custom?roomPhotoForModel(selected):'assets/studio-room-model-light.png';
   const height=custom?Math.max(.83,Math.min(1.07,selected.height/175)):1;
   const width=custom?Math.max(.78,Math.min(1.32,selected.fit*(1+(selected.weight-70)*.0035))):1;
   photo.style.setProperty('--room-model-height',(Math.round(height*88*100)/100)+'%');
   photo.style.setProperty('--room-model-width',width);
-  photo.src=comparing?comparison:roomPortrait?portrait:custom?modelDraftImage(selected,true):selected.image;
-  photo.alt=selected.name+(comparing?(tryOnResult?' AI 착장':' 착장 예시'):' 실사 모델');
-  $('studioModelCaption').textContent=selected.name+(comparing?(tryOnResult?' · AI 착장':' · 저장된 착장 예시'):' · 모델 참고 사진');
-  $('compareOriginal').setAttribute('aria-pressed',!comparing);
-  $('compareResult').setAttribute('aria-pressed',comparing);
-  $('compareResult').disabled=!comparison;
-  $('compareResult').textContent=tryOnResult?'AI 착장':'착장 예시';
+  photo.src=tryOnResult || (roomPortrait?portrait:custom?modelDraftImage(selected,true):selected.image);
+  photo.alt=selected.name+(tryOnResult?' AI 착장':' 실사 모델');
+  $('studioModelCaption').textContent=selected.name+(tryOnResult?' · AI 착장':' · 모델 참고 사진');
 }
 
 async function tryOnImage(source){
@@ -1178,8 +1222,6 @@ async function tryOnImage(source){
   return canvas.toDataURL('image/jpeg',.9);
 }
 
-$('compareOriginal').onclick=()=>{showComparison=false;setStudioView(false);renderTryOnPhoto();};
-$('compareResult').onclick=()=>{showComparison=true;setStudioView(false);renderTryOnPhoto();};
 tryOnGarment.onchange=syncTryOn;
 tryOnGenerate.onclick=async()=>{
   const model=window.ondoModels?.find(entry=>entry.id===window.ondoSelectedModel?.());
@@ -1203,8 +1245,9 @@ tryOnGenerate.onclick=async()=>{
     const result=await response.json();
     if(!response.ok || !result.image)throw Error(result.error || '착장 이미지를 받지 못했어요.');
     if(inputKey!==tryOnInputKey)return;
-    tryOnResult=result.image;
-    showComparison=true;
+    const cutout=await cutOutTryOnModel(result.image);
+    if(inputKey!==tryOnInputKey)return;
+    tryOnResult=cutout;
     renderTryOnPhoto();
     setStudioView(false);
     tryOnStatus.textContent=garment.name+' · AI 착장 완료';

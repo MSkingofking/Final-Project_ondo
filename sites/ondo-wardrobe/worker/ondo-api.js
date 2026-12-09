@@ -131,7 +131,7 @@ async function tryOn(request,env,owner){
   if(new Set(categories).size!==categories.length)return error("같은 종류의 상품은 한 번만 선택해 주세요.",400);
 
   const prompt=[
-    "Edit image 0 into one photorealistic, full-body fashion photograph of the same person. Preserve face, body proportions, scene and lighting. Apply only the listed clothes and accessories from the reference images. Preserve their colors and shapes and blend their fabrics, shadows and folds naturally. The model wears outerwear outside their shirt. Preserve unspecified clothing. Keep the complete head and feet in frame. Output the edited photo only, without a collage, labels or added accessories.",
+    "Edit image 0 into one photorealistic, full-body fashion photograph of the same person. Preserve face, body proportions and natural lighting. Use a uniform pure white seamless background (#FFFFFF) with no scene, floor line, or cast shadow, so the person can be isolated and placed into the selected location. Apply only the listed clothes and accessories from the reference images. Preserve their colors and shapes and blend their fabrics, shadows and folds naturally. The model wears outerwear outside their shirt. Preserve unspecified clothing. Keep the complete head and feet in frame. Output the edited photo only, without a collage, labels or added accessories.",
   ];
   const positions=["top-left","top-right","bottom-left"];
   const form=new FormData();

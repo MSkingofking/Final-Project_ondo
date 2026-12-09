@@ -484,7 +484,6 @@ body[data-season-tone] .catalog-card .thumb,body[data-season-tone] #detailPhoto{
 .studio-preview-actions #saveLook{margin:0}
 .studio-preview-actions #tryOnStatus{flex-basis:100%;font-size:13px;text-align:center;color:var(--muted)}
 .studio-preview-actions #tryOnStatus:empty{display:none}
-.studio-preview-actions .studio-compare{gap:4px;margin:0}
 .studio-item-actions{display:flex;gap:4px;flex:none;align-items:center}
 .studio-item-actions button{font-size:12px;padding:5px 7px}
 .studio-item-actions button[aria-pressed=true]{border-color:#b46e60;background:#fff1eb;color:#943f33}
@@ -503,7 +502,6 @@ body[data-season-tone] .catalog-card .thumb,body[data-season-tone] #detailPhoto{
 
 @media(min-width:1000px){
   .studio-preview-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-  .studio-preview-actions .studio-compare{grid-column:1/-1;justify-content:center}
   .studio-preview-actions #tryOnGenerate,.studio-preview-actions #saveLook{min-height:44px;width:100%}
   .studio-preview-actions #tryOnStatus{grid-column:1/-1}
 }
@@ -613,3 +611,8 @@ body[data-season-tone] .catalog-card .thumb,body[data-season-tone] #detailPhoto{
 #tryOnProducts{display:grid;gap:6px;margin-top:8px}
 #tryOnProducts label{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:500}
 #tryOnProducts input{margin:0;accent-color:#e85b50;flex:none}
+
+#stage[data-place] #modelPreview.try-on-cutout img{
+  inset:auto auto 5% 50%;translate:-50% 0;width:auto;max-width:88%;height:88%;
+  mask-image:none;filter:drop-shadow(4px 6px 5px #241a1638)
+}
