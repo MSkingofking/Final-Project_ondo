@@ -1014,24 +1014,21 @@ async function prepareStudioAvatar() {
       drawLook();
     }
   } catch {
-    if (studioIn3D) studioStatus.textContent='기본 3D 코디를 표시합니다. 3D 코디를 다시 누르면 재시도합니다.';
+    if (studioIn3D) studioStatus.textContent='3D 코디를 불러오지 못했어요. 3D 코디를 다시 누르면 재시도합니다.';
   } finally {
     studioLoading=false;
   }
 }
 
 function drawLook() {
-  if (!renderer || !studioIn3D) return;
+  if (!renderer || !studioIn3D || !studioAvatar) return;
   const stageModel=window.ondoStageModel || model;
   removeStageBody();
-  applyStageLighting(Boolean(studioAvatar));
-  if (studioAvatar) {
-    body=studioAvatar.group;
-    body.scale.set(stageModel.fit,stageModel.height/175,stageModel.fit);
-    studioAccessories=studioAvatar.dress(look);
-  } else {
-    body=tailoredAvatar();
-  }
+  applyStageLighting(true);
+  body=studioAvatar.group;
+  body.scale.set(stageModel.fit,stageModel.height/175,stageModel.fit);
+  studioAccessories=studioAvatar.dress(look);
+
   body.rotation.y=rotation;
   scene.add(body);
   fitCamera();

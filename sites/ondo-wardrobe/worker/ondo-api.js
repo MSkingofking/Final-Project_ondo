@@ -114,7 +114,7 @@ async function tryOn(request,env,owner){
     bottom:"lower-body garment",
     shoes:"footwear on both feet",
     hat:"hat or cap on the head",
-    bag:"bag carried or worn as designed",
+    bag:"exact bag from the reference visibly worn on the model with its strap resting naturally on the shoulder. Use the appropriate fit: crossbody strap diagonally across the chest, shoulder bag at the near hip, backpack with both shoulder straps and its body visible in a slight three-quarter pose. For a short-handled tote, loop the handles over the forearm. Keep the bag attached to the body, clearly distinguishable from any bags already in the room, and preserve its design, color, and proportion",
     watch:"watch on one wrist",
     jewelry:"jewelry worn at its intended body position",
     glasses:"eyewear on the face",
@@ -123,7 +123,7 @@ async function tryOn(request,env,owner){
   const references=data?.references;
   if(!person || !Array.isArray(references) || references.length<1 || references.length>3 ||
     references.some(reference=>!Array.isArray(reference?.categories) ||
-      reference.categories.length<1 || reference.categories.length>3 ||
+      reference.categories.length<1 || reference.categories.length>4 ||
       reference.categories.some(category=>!Object.hasOwn(wardrobeParts,category)) ||
       typeof reference.image!=="string" || !dataImage.test(reference.image)))
     return error("모델 사진과 상품 사진을 확인해 주세요.",400);
@@ -131,9 +131,9 @@ async function tryOn(request,env,owner){
   if(new Set(categories).size!==categories.length)return error("같은 종류의 상품은 한 번만 선택해 주세요.",400);
 
   const prompt=[
-    "Edit image 0 into one photorealistic, full-body fashion photograph of the same person. Preserve face, body proportions and natural lighting. Use a uniform pure white seamless background (#FFFFFF) with no scene, floor line, or cast shadow, so the person can be isolated and placed into the selected location. Apply only the listed clothes and accessories from the reference images. Preserve their colors and shapes and blend their fabrics, shadows and folds naturally. The model wears outerwear outside their shirt. Preserve unspecified clothing. Keep the complete head and feet in frame. Output the edited photo only, without a collage, labels or added accessories.",
+    "Edit image 0 into one photorealistic, full-body fashion photograph of the same person. Keep the selected location and wide framing from image 0. Match its direction and softness of light, perspective, color temperature, and cast a subtle contact shadow under the model's shoes on the floor. Blend edge pixels with the scene and eliminate any bright outline. Show every referenced item clearly. Apply only the listed clothes and accessories from the reference images. Preserve their colors and shapes and blend their fabrics, shadows and folds naturally. The model wears outerwear outside their shirt. Preserve unspecified clothing. Keep the complete head and feet in frame. Output the edited photo only, without a collage, labels or added accessories.",
   ];
-  const positions=["top-left","top-right","bottom-left"];
+  const positions=["top-left","top-right","bottom-left","bottom-right"];
   const form=new FormData();
   const attach=(match,index)=>{
     const bytes=Uint8Array.from(atob(match[1]),character=>character.charCodeAt(0));
@@ -150,8 +150,8 @@ async function tryOn(request,env,owner){
     }
   }
   form.set("prompt",prompt.join(" "));
-  form.set("width","576");
-  form.set("height","768");
+  form.set("width","768");
+  form.set("height","576");
   const url="https://api.cloudflare.com/client/v4/accounts/"+config.account+"/ai/run/@cf/black-forest-labs/flux-2-klein-4b";
   const response=await fetch(url,{
     method:"POST",headers:{Authorization:"Bearer "+config.token},body:form,signal:AbortSignal.timeout(85000),

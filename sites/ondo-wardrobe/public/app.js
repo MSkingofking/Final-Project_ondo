@@ -1035,24 +1035,21 @@ async function prepareStudioAvatar() {
       drawLook();
     }
   } catch {
-    if (studioIn3D) studioStatus.textContent='기본 3D 코디를 표시합니다. 3D 코디를 다시 누르면 재시도합니다.';
+    if (studioIn3D) studioStatus.textContent='3D 코디를 불러오지 못했어요. 3D 코디를 다시 누르면 재시도합니다.';
   } finally {
     studioLoading=false;
   }
 }
 
 function drawLook() {
-  if (!renderer || !studioIn3D) return;
+  if (!renderer || !studioIn3D || !studioAvatar) return;
   const stageModel=window.ondoStageModel || model;
   removeStageBody();
-  applyStageLighting(Boolean(studioAvatar));
-  if (studioAvatar) {
-    body=studioAvatar.group;
-    body.scale.set(stageModel.fit,stageModel.height/175,stageModel.fit);
-    studioAccessories=studioAvatar.dress(look);
-  } else {
-    body=tailoredAvatar();
-  }
+  applyStageLighting(true);
+  body=studioAvatar.group;
+  body.scale.set(stageModel.fit,stageModel.height/175,stageModel.fit);
+  studioAccessories=studioAvatar.dress(look);
+
   body.rotation.y=rotation;
   scene.add(body);
   fitCamera();
@@ -1171,57 +1168,6 @@ function roomPhotoForModel(profile){
   const lightness=(rgb>>16)*.299+((rgb>>8)&255)*.587+(rgb&255)*.114;
   return 'assets/studio-room-model-'+(lightness<110?'deep':lightness<174?'medium':'light')+'.png';
 }
-async function cutOutTryOnModel(source){
-  const image=new Image();
-  image.src=source;
-  await image.decode();
-  const scale=Math.min(1,768/Math.max(image.naturalWidth,image.naturalHeight));
-  const canvas=document.createElement('canvas');
-  const width=canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
-  const height=canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-  const context=canvas.getContext('2d',{willReadFrequently:true});
-  context.drawImage(image,0,0,width,height);
-  const pixels=context.getImageData(0,0,width,height);
-  const rgba=pixels.data;
-  const seen=new Uint8Array(width*height);
-  const queue=new Int32Array(seen.length);
-  let head=0,tail=0;
-  function visit(index){
-    if(seen[index])return;
-    seen[index]=1;
-    const i=index*4;
-    const low=Math.min(rgba[i],rgba[i+1],rgba[i+2]);
-    const high=Math.max(rgba[i],rgba[i+1],rgba[i+2]);
-    if(rgba[i+3]>0 && (low<231 || high-low>18))return;
-    queue[tail++]=index;
-    rgba[i+3]=0;
-  }
-  for(let x=0;x<width;x++){visit(x);visit((height-1)*width+x);}
-  for(let y=0;y<height;y++){visit(y*width);visit(y*width+width-1);}
-  while(head<tail){
-    const index=queue[head++];
-    const x=index%width;
-    if(x>0)visit(index-1);
-    if(x<width-1)visit(index+1);
-    if(index>=width)visit(index-width);
-    if(index<seen.length-width)visit(index+width);
-  }
-  let left=width,top=height,right=-1,bottom=-1;
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    if(rgba[(y*width+x)*4+3]===0)continue;
-    left=Math.min(left,x);right=Math.max(right,x);
-    top=Math.min(top,y);bottom=Math.max(bottom,y);
-  }
-  // Keep the original response if a usable silhouette cannot be isolated.
-  if(right<=left || bottom<=top || tail<seen.length*.08)return source;
-  context.putImageData(pixels,0,0);
-  const cropped=document.createElement('canvas');
-  cropped.width=right-left+1;
-  cropped.height=bottom-top+1;
-  cropped.getContext('2d').drawImage(canvas,left,top,cropped.width,cropped.height,0,0,cropped.width,cropped.height);
-  return cropped.toDataURL('image/webp',.9);
-}
-
 function renderTryOnPhoto(){
   const modelId=window.ondoSelectedModel?.();
   const selected=window.ondoModels?.find(entry=>entry.id===modelId);
@@ -1230,7 +1176,13 @@ function renderTryOnPhoto(){
   $('modelPreview').dataset.model=selected.id;
   const roomPortrait=$('stage').dataset.place==='room' && !tryOnResult && ['default','custom'].includes(selected.id);
   $('modelPreview').classList.toggle('room-portrait',roomPortrait);
-  $('modelPreview').classList.toggle('try-on-cutout',Boolean(tryOnResult?.startsWith('data:image/webp') || tryOnResult?.startsWith('/api/outfits/image')));
+  const frame=$('modelPreview');
+  const updateResultLayout=()=>{
+    const scene=Boolean(tryOnResult && photo.naturalWidth>photo.naturalHeight);
+    frame.classList.toggle('try-on-scene',scene);
+    frame.classList.toggle('try-on-cutout',Boolean(tryOnResult) && !scene);
+  };
+  photo.onload=updateResultLayout;
   const custom=selected.id==='custom';
   const portrait=custom?roomPhotoForModel(selected):'assets/studio-room-model-light.png';
   const height=custom?Math.max(.83,Math.min(1.07,selected.height/175)):1;
@@ -1238,8 +1190,27 @@ function renderTryOnPhoto(){
   photo.style.setProperty('--room-model-height',(Math.round(height*88*100)/100)+'%');
   photo.style.setProperty('--room-model-width',width);
   photo.src=tryOnResult || (roomPortrait?portrait:custom?modelDraftImage(selected,true):selected.image);
+  if(photo.complete)updateResultLayout();
   photo.alt=selected.name+(tryOnResult?' AI 착장':' 실사 모델');
   $('studioModelCaption').textContent=selected.name+(tryOnResult?' · AI 착장':' · 모델 참고 사진');
+}
+
+async function tryOnScene(model,place){
+  const avatar=new Image(), location=new Image();
+  avatar.src=model.id==='custom'?roomPhotoForModel(model):'assets/studio-room-model-light.png';
+  if(model.id!=='custom' && model.id!=='default')avatar.src=model.image;
+  location.src='assets/studio-place-'+place+'.jpg';
+  await Promise.all([avatar.decode(),location.decode()]);
+  const canvas=document.createElement('canvas');
+  canvas.width=768;canvas.height=576;
+  const context=canvas.getContext('2d',{alpha:false});
+  const backgroundScale=Math.max(canvas.width/location.naturalWidth,canvas.height/location.naturalHeight);
+  const width=location.naturalWidth*backgroundScale,height=location.naturalHeight*backgroundScale;
+  context.drawImage(location,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+  const modelHeight=canvas.height*Math.max(.7,Math.min(.89,.85*(model.height || 175)/175));
+  const modelWidth=modelHeight*avatar.naturalWidth/avatar.naturalHeight;
+  context.drawImage(avatar,(canvas.width-modelWidth)/2,canvas.height*.95-modelHeight,modelWidth,modelHeight);
+  return canvas.toDataURL('image/jpeg',.85);
 }
 
 async function tryOnReference(sources,size=480){
@@ -1284,10 +1255,13 @@ tryOnGenerate.onclick=async()=>{
     const {configured}=await statusResponse.json();
     if(!configured)throw Error('무료 AI 착장 서비스가 아직 연결되지 않았어요.');
     const groups=[];
-    const perReference=Math.ceil(items.length/3);
-    for(let index=0;index<items.length;index+=perReference)groups.push(items.slice(index,index+perReference));
+    const bag=items.find(item=>item.category==='bag');
+    if(bag)groups.push([bag]);
+    const otherItems=items.filter(item=>item!==bag);
+    const perReference=Math.max(1,Math.ceil(otherItems.length/(3-groups.length)));
+    for(let index=0;index<otherItems.length;index+=perReference)groups.push(otherItems.slice(index,index+perReference));
     const [person,...references]=await Promise.all([
-      tryOnReference([['default','custom'].includes(model.id)?(model.id==='custom'?roomPhotoForModel(model):'assets/studio-room-model-light.png'):model.image]),
+      tryOnScene(model,$('stage').dataset.place || 'room'),
       ...groups.map(async group=>({
         categories:group.map(item=>item.category),
         image:await tryOnReference(group.map(thumbnail))
@@ -1301,9 +1275,7 @@ tryOnGenerate.onclick=async()=>{
     const result=await response.json();
     if(!response.ok || !result.image)throw Error(result.error || '착장 이미지를 받지 못했어요.');
     if(revision!==tryOnRevision)return;
-    const cutout=await cutOutTryOnModel(result.image);
-    if(revision!==tryOnRevision)return;
-    tryOnResult=cutout;
+    tryOnResult=result.image;
     renderTryOnPhoto();
     updateSave();
     setStudioView(false);
