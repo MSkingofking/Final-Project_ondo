@@ -670,8 +670,8 @@ for(const [index,tone] of modelTones.entries()){
   $('modelPalette').append(button);
 }
 function displayModelDraft(profile){
-  $('draftModelPhoto').src=profile.gender==='female'?roomPhotoForModel(profile):modelDraftImage(profile);
-  $('draftModelPhoto').style.setProperty('--draft-model-scale',profile.gender==='female'?String(Math.max(.78,Math.min(1,profile.height/190))):'1');
+  $('draftModelPhoto').src=roomPhotoForModel(profile);
+  $('draftModelPhoto').style.setProperty('--draft-model-scale',String(Math.max(.78,Math.min(1,profile.height/190))));
   $('draftModelSpecs').textContent=(profile.gender==='female'?'여성':'남성')+' · '+profile.height+'cm · '+profile.weight+'kg';
 }
 $('modelOpen').onclick=()=>{
