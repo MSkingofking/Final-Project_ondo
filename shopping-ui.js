@@ -80,7 +80,8 @@ function shoppingLink(url,label,style='outline'){
 function renderShoppingLinks(query){
   $('shoppingLinks').replaceChildren(
     shoppingLink('https://search.shopping.naver.com/ns/search?query='+encodeURIComponent(query),'네이버 쇼핑에서 검색','outline naver-link'),
-    shoppingLink('https://www.lotteon.com/search/search/search.ecn?render=search&platform=pc&q='+encodeURIComponent(query),'롯데ON에서 검색','outline lotte-link')
+    shoppingLink('https://www.lotteon.com/search/search/search.ecn?render=search&platform=pc&q='+encodeURIComponent(query),'롯데ON에서 검색','outline lotte-link'),
+    shoppingLink('https://www.musinsa.com/search/goods?gf=A&keyword='+encodeURIComponent(query),'무신사에서 검색','outline')
   );
 }
 function productRow(product) {
