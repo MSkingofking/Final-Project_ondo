@@ -1,39 +1,149 @@
-# 온도 · 실사 착장 시안
+# ONDO (온도)
+
+<img width="1267" height="698" alt="스크린샷 2026-12-15 232137" src="https://github.com/user-attachments/assets/0fccd0b2-d3c7-41f3-8e47-338bb8a57417" />
+
+
+**날씨와 스타일을 연결하는 AI 패션 스타일링 플랫폼**
+
+ONDO는 날씨, 계절, 개인 스타일에 따른 맞춤형 코디 추천과 AI 가상 착장, 2D·3D 스타일링, 디지털 옷장 및 실제 패션 상품 구매 연계 기능을 제공하는 웹 서비스입니다.
+
+- **Website:** https://ondostyle.pages.dev/
+- **Project:** Final Project
+
+## 주요 기능
+
+### HOME — 맞춤형 코디 추천
+
+- 실시간 날씨 및 기온 기반 코디 추천
+- 봄·여름·가을·겨울 계절별 스타일 추천
+- 개인 선호 스타일에 따른 상품 추천
+- 카테고리별 상품 랭킹
+
+### SHOP — 패션 상품 탐색
+
+- 9개 패션 카테고리, 180종의 가상 패션 상품
+- 상품 검색 및 카테고리별 필터링
+- 색상과 실루엣을 기반으로 한 유사 상품 탐색
+- 네이버 쇼핑, 롯데ON, 무신사 등 실제 상품 검색 및 구매 연계
+
+### STYLE — AI 가상 착장 및 스타일링
+
+- 모델 및 패션 상품 선택
+- AI 기반 2D 실사 가상 착장 이미지 생성
+- Three.js 기반 실시간 3D 코디 시각화
+- 의류 및 액세서리 조합
+- 정면·측면·후면 모델 확인 및 회전
+
+### WARDROBE — 디지털 옷장
+
+- 관심 상품 즐겨찾기
+- 나만의 코디 구성 및 저장
+- AI 가상 착장 결과 저장
+- 사용자 계정별 데이터 관리
+- 비로그인 사용자의 브라우저 로컬 저장
+
+## 기술 스택
+
+| 구분 | 기술 |
+|---|---|
+| Frontend | HTML5, CSS3, JavaScript |
+| Framework | Next.js, React, Vinext |
+| Backend | Node.js, Cloudflare Workers |
+| Database | SQLite, Cloudflare D1, Drizzle ORM |
+| 3D Rendering | Three.js, GLTFLoader |
+| Generative AI | Cloudflare Workers AI, Google Cloud Vertex AI |
+| Weather API | Open-Meteo |
+| Shopping | Naver Shopping API, LOTTE ON, MUSINSA 검색 연계 |
+| Deployment | Cloudflare Pages, Cloudflare Workers |
+| Version Control | Git, GitHub |
+
+## 시스템 구성
+
+- **Frontend:** 사용자 인터페이스, 날씨 기반 추천, 상품 탐색 및 2D·3D 스타일링
+- **Backend:** 사용자 인증, 상품 검색, AI 이미지 생성 요청 처리
+- **Database:** 사용자 계정, 세션, 즐겨찾기 및 코디 데이터 관리
+- **AI:** 모델과 패션 상품 이미지를 기반으로 가상 착장 이미지 생성
 
 ## 로컬 실행
 
-Node.js 22.13 이상에서 다음을 실행합니다.
+Node.js 22.13 이상이 필요합니다.
 
-```powershell
+```bash
+git clone https://github.com/MSkingofking/Final-Project_ondo.git
+cd Final-Project_ondo
 npm ci
 npm start
 ```
 
-브라우저에서 http://127.0.0.1:4789/ 를 엽니다. Google Cloud 없이도 HOME 계절별 추천과 STYLE 바로가기, SHOP 검색·세부 분류, STYLE 상품찾기와 3D 코디를 체험할 수 있습니다. 별도 포트가 필요하면 실행 전에 `$env:PORT`를 설정합니다.
+브라우저에서 다음 주소로 접속합니다.
 
-## 상품찾기
+http://127.0.0.1:4789/
 
-- 상품 상세 또는 STYLE에서 기준 상품을 고르면 색상과 품목에 맞는 검색어를 만들고, 같은 분류의 상품을 찾아 기준 사진과 색감·실루엣이 비슷한 순서로 보여줍니다. 가격은 참고 정보로 표시합니다.
-- 네이버 쇼핑 검색 API 인증을 보유한 경우 `NAVER_SHOP_CLIENT_ID`와 `NAVER_SHOP_CLIENT_SECRET` 환경 변수를 설정하면 네이버 결과도 합칩니다.
-- 가격은 조회된 상품의 표시 가격이며 배송비를 포함하지 않습니다. 판매처에서 옵션과 최종 가격을 확인할 수 있습니다.
+별도의 AI 서비스 인증 정보 없이도 상품 탐색, 계절별 코디 추천 및 3D 스타일링 등 기본 기능을 이용할 수 있습니다.
 
-## 즐겨찾기와 코디 저장
+## 환경변수
 
-- HOME 또는 SHOP 상품 카드의 북마크와 상품 상세의 즐겨찾기로 저장합니다. 내 옷장에서 즐겨찾기한 상품과 코디를 볼 수 있습니다.
-- STYLE에서 사이트 상품을 추가·변경한 뒤 코디 이름을 정해 저장할 수 있습니다. 로그인한 코디는 계정별 SQLite에 저장되며, 비로그인 코디는 해당 브라우저에 저장됩니다.
-- HOME 배너는 추천, 봄, 여름, 가을, 겨울 순서로 넘길 수 있습니다. 각 계절 탭에는 서로 다른 상품을 배치했습니다. 배너의 STYLE 바로가기를 누르면 오늘 날씨에 맞춘 코디를 확인할 수 있습니다.
+### 로컬 개발 환경
 
-## 학습용 이미지 사용
+- `PORT`
+- `GOOGLE_CLOUD_PROJECT`
+- `GOOGLE_CLOUD_LOCATION`
+- `NAVER_SHOP_CLIENT_ID`
+- `NAVER_SHOP_CLIENT_SECRET`
 
-- 기본 모델 4명, 9개 패션 카테고리별 20종(상품 사진 180종), 캠페인과 샘플 결과는 이 시안을 위해 생성한 가상 이미지입니다. 브랜드 사진을 크롤링한 자료는 없습니다.
+Google Cloud Vertex AI를 사용하려면 별도의 Application Default Credentials 설정이 필요합니다.
 
-## STYLE의 3D 코디
+### Cloudflare 배포 환경
 
-- **3D 코디**는 반팔과 후디, 숏패딩과 롱코트, 반바지와 긴바지 등 상품 유형에 따라 별도의 의류 메시를 표시합니다. 모자, 가방, 시계, 주얼리, 안경도 등록된 유형에 따라 모델을 교체합니다. 정면·측면·후면 버튼, 드래그, 좌우 방향키로 확인할 수 있습니다.
-- 상품명에 있는 소재와 패턴을 기준으로 원단 결과 광택, 스트라이프, 체크, 패딩의 볼륨을 표현합니다. 같은 유형의 상품은 재단을 공유할 수 있습니다. 상품 사진은 **2D 실사**에서 AI 착장의 참조로 사용합니다.
-- 얼굴은 [Mint의 Korean Man in Casual Clothes](https://mint.gg/free-3d-models/korean-man-in-casual-clothes) CC0 모델을 사용합니다. 몸에 맞춘 의류와 소품은 `studio-wardrobe.js`에서 생성합니다. Three.js r160에서 GLTFLoader로 모델을 불러오고, 소프트박스 조명과 AgX 톤 매핑으로 밝은 원단과 어두운 원단의 계조를 표현합니다. 모델 다운로드에 실패하면 기본 3D 코디가 표시됩니다.
-- 후보 비교에서 [Sam](https://www.innerscene.com/tools/library/3d-parts/hands-behind-back-3d-person-standing-26683679), [Casey](https://www.innerscene.com/tools/library/3d-parts/thoughtful-stance-3d-person-standing-4ac99d5a), [Ellis](https://www.innerscene.com/tools/library/3d-parts/hands-near-pockets-3d-person-resting-4097166e)도 같은 카메라와 조명으로 네 방향에서 확인했습니다. 레이어드 셔츠가 팔에 가려지지 않고 웹 로딩 크기도 작은 Mint 모델을 채택했습니다.
+- `CLOUDFLARE_FREE_ACCOUNT_ID`
+- `CLOUDFLARE_WORKERS_AI_TOKEN`
+- `NAVER_SHOP_CLIENT_ID`
+- `NAVER_SHOP_CLIENT_SECRET`
 
-## AI 착장 연결
+Cloudflare D1 데이터베이스는 `DB` 바인딩을 사용합니다.
 
-서버에 `GOOGLE_CLOUD_PROJECT`, 필요 시 `GOOGLE_CLOUD_LOCATION`을 설정합니다. Vertex AI 접근 권한이 있는 Application Default Credentials는 서버 환경에서 구성합니다. STYLE에서 모델과 상의·하의·아우터 중 한 벌을 선택한 뒤 **AI 착장 생성**을 누릅니다.
+API 인증 정보는 서버 환경변수로 관리하며 소스코드에 직접 포함하지 않습니다.
+
+## 프로젝트 구조
+
+```text
+Final-Project_ondo/
+├── assets/
+├── deploy/
+├── sites/
+│   └── ondo-wardrobe/
+│       ├── app/
+│       ├── db/
+│       ├── drizzle/
+│       ├── public/
+│       └── worker/
+├── index.html
+├── style.css
+├── app.js
+├── catalog.js
+├── auth.js
+├── fitting.js
+├── shopping.js
+├── outfits.js
+├── ranking.js
+└── server.js
+```
+
+## 이미지 및 리소스
+
+- 기본 모델 4명과 9개 카테고리의 패션 상품 이미지 180종은 프로젝트를 위해 생성한 가상 이미지입니다.
+- 3D 모델은 Mint의 CC0 모델을 활용했습니다.
+- 의류와 액세서리의 3D 메시는 Three.js를 기반으로 구현했습니다.
+- 외부 쇼핑몰 상품의 이미지, 가격 및 상품 정보에 대한 권리는 해당 판매처와 권리자에게 있습니다.
+- 실제 상품 구매는 각 판매처를 통해 이루어지며, 최종 가격 및 배송 정보는 판매처에서 확인할 수 있습니다.
+
+### 외부 리소스
+
+- [Three.js](https://threejs.org/)
+- [Open-Meteo](https://open-meteo.com/)
+- [Mint 3D Model](https://mint.gg/free-3d-models/korean-man-in-casual-clothes)
+- [Cloudflare](https://www.cloudflare.com/)
+
+---
+
+**ONDO — Dress for the weather, Style for yourself.**
